@@ -4,7 +4,7 @@ using Shopping.Domain.ShoppingLists;
 
 namespace Shopping.Application.Commands;
 
-public sealed record RemoveItemCommand(HouseholdId HouseholdId, ItemId ItemId, MemberId RemovedBy);
+public sealed record RemoveItemCommand(ShoppingListId ListId, ItemId ItemId, UserId By);
 
 public sealed class RemoveItemHandler(
     IShoppingListRepository lists,
@@ -13,10 +13,9 @@ public sealed class RemoveItemHandler(
 {
     public async Task HandleAsync(RemoveItemCommand command, CancellationToken cancellationToken = default)
     {
-        var at = timeProvider.GetUtcNow();
-        var list = await OpenListResolver.GetOrOpenAsync(lists, command.HouseholdId, at, cancellationToken);
+        var list = await ListCommandSupport.LoadAsync(lists, command.ListId, cancellationToken);
 
-        list.RemoveItem(command.ItemId, command.RemovedBy, at);
+        list.RemoveItem(command.ItemId, command.By, timeProvider.GetUtcNow());
 
         await lists.SaveAsync(list, cancellationToken);
         await unitOfWork.CommitAsync(cancellationToken);

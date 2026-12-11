@@ -4,7 +4,7 @@ using Shopping.Domain.ShoppingLists;
 
 namespace Shopping.Application.Commands;
 
-public sealed record MarkItemAsBoughtCommand(HouseholdId HouseholdId, ItemId ItemId, MemberId BoughtBy);
+public sealed record MarkItemAsBoughtCommand(ShoppingListId ListId, ItemId ItemId, UserId By);
 
 public sealed class MarkItemAsBoughtHandler(
     IShoppingListRepository lists,
@@ -13,10 +13,9 @@ public sealed class MarkItemAsBoughtHandler(
 {
     public async Task HandleAsync(MarkItemAsBoughtCommand command, CancellationToken cancellationToken = default)
     {
-        var at = timeProvider.GetUtcNow();
-        var list = await OpenListResolver.GetOrOpenAsync(lists, command.HouseholdId, at, cancellationToken);
+        var list = await ListCommandSupport.LoadAsync(lists, command.ListId, cancellationToken);
 
-        list.MarkAsBought(command.ItemId, command.BoughtBy, at);
+        list.MarkAsBought(command.ItemId, command.By, timeProvider.GetUtcNow());
 
         await lists.SaveAsync(list, cancellationToken);
         await unitOfWork.CommitAsync(cancellationToken);

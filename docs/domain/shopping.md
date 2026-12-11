@@ -1,4 +1,4 @@
-# Shopping — Domain Model (v0.1)
+# Shopping — Domain Model (v0.2)
 
 Scope: the **minimum** model for Phase 1. Receipts, prices, product catalogue and channel identities
 are out of scope but the model leaves room for them.
@@ -7,10 +7,12 @@ are out of scope but the model leaves room for them.
 
 | Term | Meaning |
 |---|---|
-| **Household** | The family that shares lists. One household in the MVP. |
-| **Member** | A person in the household who can act on lists. |
-| **Shopping list** | One shopping cycle (typically one trip to the store). There is always exactly one open list per household. |
-| **Item** | Something the household needs to buy, with a quantity. |
+| **User** | A person who signs in with a Google or Microsoft account. Identified by their email address. |
+| **Owner** | The user a list belongs to. Each user owns at most one open list. |
+| **Shared with** | Other users the owner has added to a list. They can act on it but cannot share or unshare it. |
+| **Member** | Anyone who can act on a list: the owner or a user it is shared with. |
+| **Shopping list** | One shopping cycle (typically one trip to the store). Each owner has exactly one open list at a time. |
+| **Item** | Something to buy, with a quantity. |
 | **Pending item** | Not bought yet. |
 | **Bought item** | Marked as bought during the trip. Stays visible (struck through) until the list is closed. |
 | **Carried-over item** | A pending item moved to the next list when the current one is closed. |
@@ -24,19 +26,23 @@ classDiagram
     class ShoppingList {
         <<Aggregate Root>>
         ShoppingListId Id
-        HouseholdId HouseholdId
+        UserId OwnerId
         int Number
         ListStatus Status
         DateTimeOffset OpenedAt
         DateTimeOffset? ClosedAt
         Store? Store
+        Set~UserId~ SharedWith
         List~ListItem~ Items
-        +Open(householdId, number, carriedItems)$
-        +AddItem(name, quantity, by)
-        +RemoveItem(itemId, by)
-        +MarkAsBought(itemId, by)
-        +UndoBought(itemId, by)
-        +Close(store, by)
+        +Open(owner, number, carriedItems, sharedWith, at)$
+        +CanAccess(user)
+        +Share(target, by, at)
+        +Unshare(target, by, at)
+        +AddItem(name, quantity, by, at)
+        +RemoveItem(itemId, by, at)
+        +MarkAsBought(itemId, by, at)
+        +UndoBought(itemId, by, at)
+        +Close(store, by, at)
     }
     class ListItem {
         <<Entity>>
@@ -44,8 +50,8 @@ classDiagram
         ItemName Name
         Quantity Quantity
         ItemStatus Status
-        MemberId AddedBy
-        MemberId? BoughtBy
+        UserId AddedBy
+        UserId? BoughtBy
         ShoppingListId? CarriedOverFrom
     }
     class ItemName { <<Value Object>> }
@@ -62,8 +68,10 @@ classDiagram
 
 ### Aggregate root: `ShoppingList`
 
-One instance = one shopping cycle. It is the consistency boundary for its items; items are never
-changed from outside the aggregate.
+One instance = one shopping cycle of one owner. It is the consistency boundary for its items; items
+are never changed from outside the aggregate. Every command checks, in this order, that the actor
+can access the list (owner or shared with), that the list is open, and (for sharing) that the
+actor is the owner.
 
 ### Entity: `ListItem`
 
@@ -75,7 +83,8 @@ previous list, enabling insights such as "detergent was carried over three times
 
 | Value object | Rules |
 |---|---|
-| `ShoppingListId`, `ItemId`, `HouseholdId`, `MemberId` | Strongly-typed IDs |
+| `ShoppingListId`, `ItemId` | Strongly-typed IDs |
+| `UserId` | Derived from the user's email: trimmed, lowercased, then mapped to a deterministic UUIDv5. The same email always gives the same `UserId`, so no user table is needed (see ADR-0008) |
 | `ItemName` | Not empty, max length, trimmed. Comparison ignores case and accents ("Café" = "cafe") |
 | `Quantity` | Integer ≥ 1, default 1. No unit in the MVP so that quantities can always be summed |
 | `Store` | A name in the MVP (e.g. "Corner Market"). May become an entity later |
@@ -84,23 +93,34 @@ previous list, enabling insights such as "detergent was carried over three times
 
 | Operation | Rules | Events |
 |---|---|---|
-| `Open` | Creates list number N for the household, including carried-over items | `ShoppingListOpened` |
-| `AddItem` | List must be open. If a **pending** item with the same name exists, its quantity is increased instead of adding a new item. If the existing item is **bought**, a new pending item is added. Every addition goes through an *item addition policy* (accepts everything in the MVP) | `ItemAdded` or `ItemQuantityIncreased` |
-| `RemoveItem` | List open; item must be **pending**. To remove a bought item, undo the purchase first | `ItemRemoved` |
-| `MarkAsBought` | List open; item must be pending | `ItemMarkedAsBought` |
-| `UndoBought` | List open; item must be bought | `ItemBoughtUndone` |
-| `Close` | List open; **at least one item must be bought** — a list is never closed empty. Pending items become carried-over | `ShoppingListClosed` |
+| `Open` | Creates list number N for the owner, including carried-over items and the current shares. The owner is never in `SharedWith` | `ShoppingListOpened` |
+| `Share` | Owner only. The target must be a different user. Sharing with someone already on the list does nothing | `ListShared` |
+| `Unshare` | Owner only. Removing someone who is not on the list does nothing | `ListUnshared` |
+| `AddItem` | Actor must be a member; list open. If a **pending** item with the same name exists, its quantity is increased instead of adding a new item. If the existing item is **bought**, a new pending item is added. Every addition goes through an *item addition policy* (accepts everything in the MVP) | `ItemAdded` or `ItemQuantityIncreased` |
+| `RemoveItem` | Actor must be a member; list open; item must be **pending**. To remove a bought item, undo the purchase first | `ItemRemoved` |
+| `MarkAsBought` | Actor must be a member; list open; item must be pending | `ItemMarkedAsBought` |
+| `UndoBought` | Actor must be a member; list open; item must be bought | `ItemBoughtUndone` |
+| `Close` | Actor must be a member; list open; **at least one item must be bought**. A list is never closed empty. Pending items become carried-over | `ShoppingListClosed` |
 
-### Invariant across aggregates
+Only the owner can share or unshare. Members who are not the owner can add, buy, undo, remove and
+close, as the owner can.
 
-**There is always exactly one open list per household.** Closing list N and opening list N+1 (with
-the carried-over items) happens in the same transaction in the `CloseShoppingList` handler.
-A unique index on the current-list projection acts as a safety net. *(To be recorded in ADR-0006.)*
+### Invariants across aggregates
+
+**Each owner has exactly one open list.** Closing list N and opening list N+1 (with the carried-over
+items and the same shares) happens in the same transaction in the `CloseShoppingList` handler. A
+unique index on the current-list projection (keyed by owner) acts as a safety net. See ADR-0006.
+
+**Sharing is a read-and-act grant, not a transfer.** Membership is kept by a separate projection so
+that "lists I can access" is a single query. Closing a list removes the shares from the closed
+list; the next list inherits them. See ADR-0007.
 
 ## Domain events
 
 ```
-ShoppingListOpened     (ListId, HouseholdId, Number, CarriedOverItems[], At)
+ShoppingListOpened     (ListId, OwnerId, Number, CarriedOverItems[], SharedWith[], At)
+ListShared             (ListId, SharedWith, By, At)
+ListUnshared           (ListId, RemovedUser, By, At)
 ItemAdded              (ListId, ItemId, Name, Quantity, AddedBy, At)
 ItemQuantityIncreased  (ListId, ItemId, Added, NewQuantity, By, At)
 ItemRemoved            (ListId, ItemId, RemovedBy, At)
@@ -114,30 +134,43 @@ together with correlation/causation IDs. See [ADR-0002](../adr/0002-domain-indep
 
 ## Commands (write side)
 
+Every command carries the **actor** (`By`): the user making the request, taken from their sign-in
+token, never from the request body. The target is always a list ID.
+
 ```
-AddItem             (HouseholdId, Name, Quantity?, MemberId)
-RemoveItem          (HouseholdId, ItemId, MemberId)
-MarkItemAsBought    (HouseholdId, ItemId, MemberId)
-UndoItemBought      (HouseholdId, ItemId, MemberId)
-CloseShoppingList   (HouseholdId, Store?, MemberId)
+OpenMyList          (Owner)                         → returns the owner's open list ID, opening one if needed
+AddItem             (ListId, Name, Quantity?, By)
+RemoveItem          (ListId, ItemId, By)
+MarkItemAsBought    (ListId, ItemId, By)
+UndoItemBought      (ListId, ItemId, By)
+CloseShoppingList   (ListId, Store?, By)
+ShareList           (ListId, Target, By)            → owner only
+UnshareList         (ListId, Target, By)            → owner only
 ```
 
-Commands target the **household**, not a list ID: a person talking to Alexa does not know
-"list #12". The handler resolves the household's open list.
+Queries: `GetCurrentList(Owner)`, `GetList(ListId, By)`, `GetAccessibleLists(By)`.
+
+Channels such as Alexa do not know list IDs. Their adapters will resolve the speaking user to a
+`UserId` and then use `OpenMyList` to find that user's open list.
 
 ## Projections (read side)
 
-| Read model | Used by |
-|---|---|
-| `CurrentListView` | App, bots and Alexa. Shows pending **and** bought items (bought are struck through in the UI). Alexa reads only pending items aloud |
-| `ListHistoryView` | Closed lists: date, store, bought and carried-over counts |
+| Read model | Key | Used by |
+|---|---|---|
+| `CurrentListView` | Owner | "My list": pending **and** bought items. Alexa reads only pending items aloud |
+| `ListMembershipView` | List + user | "Lists shared with me" and the access check for members |
+| `ListHistoryView` | List | Closed lists: date, store, bought and carried-over counts |
 
 ## Edge cases
 
 | Situation | Behaviour |
 |---|---|
-| Someone adds an item while another member is in the store | Goes to the current open list; the shopper is notified (future) |
-| Item added after the list was closed | Goes to the new open list |
+| A shared user adds an item while the owner is in the store | Goes to the current open list; the owner is notified (future) |
+| Item added after the list was closed | Goes to the owner's new open list |
+| Two devices open "my list" at the same time | Only one open list is created; the second request gets the first list |
+| Owner shares with an email that has never signed in | Allowed. The share applies once that person signs in with the same email |
+| Owner shares with themselves | Rejected |
+| Shared user tries to share the list | Rejected: only the owner can share |
 | "Add milk" while milk is pending | Quantity increased |
 | "Add milk" while milk is bought | New pending item |
 | Close with nothing bought | Rejected: "nothing has been bought yet" |
@@ -148,22 +181,25 @@ Commands target the **household**, not a list ID: a person talking to Alexa does
 
 | Feature | Extension point |
 |---|---|
-| Approval / restrictions on additions (e.g. some members' additions need approval) | Item addition policy + a new `AwaitingApproval` item status |
+| Approval / restrictions on additions | Item addition policy + a new `AwaitingApproval` item status |
 | Units (kg, L) | Richer `Quantity` value object |
 | Receipt photo and AI extraction | `ReceiptAttached` event on a closed list + async process manager ([ADR-0004](../adr/0004-closing-never-depends-on-ai.md)) |
 | Product catalogue, price history | New "Prices" bounded context fed by processed receipts |
 | Automatic closing | Timeout policy after inactivity |
-| Channel identities | `ChannelIdentity` mapping (Alexa user ID / phone number → `MemberId`) |
+| Channel identities | `ChannelIdentity` mapping (Alexa user ID / phone number → `UserId`), created by a link flow ([ADR-0008](../adr/0008-sign-in-and-user-identity.md)) |
+| Shared lists between owners (one list, several owners) | A list-level role instead of a single owner |
 
 ## Proposed solution layout
 
 ```
 src/
 ├── Shopping.Domain          → aggregate, value objects, events (plain C#, no dependencies)
-├── Shopping.Application     → commands, handlers, ports (repository interfaces)
-├── Shopping.Infrastructure  → Marten event store, projections
-└── MyHomeManager.Api        → HTTP endpoints; later the Alexa/chat adapters
+├── Shopping.Application     → commands, queries, handlers, ports (repository interfaces)
+├── Infrastructure/
+│   └── Shopping.Repository  → Marten event store, projections
+└── Presentation/
+    └── Shopping.Api         → HTTP endpoints, sign-in; later the Alexa/chat adapters
 ```
 
-`Shopping.Domain` references nothing — not Marten, not ASP.NET. The aggregate is tested with
+`Shopping.Domain` references nothing: not Marten, not ASP.NET. The aggregate is tested with
 Given (events) / When (command) / Then (events) tests, without a database.

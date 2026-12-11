@@ -15,14 +15,14 @@ internal sealed class InMemoryShoppingStore : IShoppingListRepository, IUnitOfWo
 
     public int CommitCount { get; private set; }
 
-    public Task<ShoppingList?> FindOpenListAsync(HouseholdId householdId, CancellationToken cancellationToken)
-    {
-        var open = _committed.Values
-            .Select(ShoppingList.Replay)
-            .FirstOrDefault(list => list.HouseholdId == householdId && list.Status == ListStatus.Open);
+    public Task<ShoppingList?> GetAsync(ShoppingListId listId, CancellationToken cancellationToken) =>
+        Task.FromResult(_committed.TryGetValue(listId, out var events) ? ShoppingList.Replay(events) : null);
 
-        return Task.FromResult(open);
-    }
+    public Task<ShoppingList?> FindOwnOpenListAsync(UserId owner, CancellationToken cancellationToken) =>
+        Task.FromResult(OpenLists().FirstOrDefault(list => list.OwnerId == owner));
+
+    public Task<IReadOnlyList<ShoppingList>> FindAccessibleOpenListsAsync(UserId user, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<ShoppingList>>(OpenLists().Where(list => list.CanAccess(user)).ToList());
 
     public Task SaveAsync(ShoppingList list, CancellationToken cancellationToken)
     {
@@ -48,11 +48,14 @@ internal sealed class InMemoryShoppingStore : IShoppingListRepository, IUnitOfWo
         return Task.CompletedTask;
     }
 
-    /// <summary>All committed lists of a household, in the order they were opened.</summary>
-    public IReadOnlyList<ShoppingList> ListsOf(HouseholdId householdId) =>
+    /// <summary>All committed lists of an owner, oldest first.</summary>
+    public IReadOnlyList<ShoppingList> ListsOf(UserId owner) =>
         _committed.Values
             .Select(ShoppingList.Replay)
-            .Where(list => list.HouseholdId == householdId)
+            .Where(list => list.OwnerId == owner)
             .OrderBy(list => list.Number)
             .ToList();
+
+    private IEnumerable<ShoppingList> OpenLists() =>
+        _committed.Values.Select(ShoppingList.Replay).Where(list => list.Status == ListStatus.Open);
 }

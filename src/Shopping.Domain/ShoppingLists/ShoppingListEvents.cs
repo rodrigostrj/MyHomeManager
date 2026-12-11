@@ -11,14 +11,15 @@ public sealed record CarriedOverItem(
     ItemId ItemId,
     ItemName Name,
     Quantity Quantity,
-    MemberId AddedBy,
+    UserId AddedBy,
     ShoppingListId FromListId);
 
 public sealed record ShoppingListOpened(
     ShoppingListId ListId,
-    HouseholdId HouseholdId,
+    UserId OwnerId,
     int Number,
     IReadOnlyList<CarriedOverItem> CarriedOverItems,
+    IReadOnlyList<UserId> SharedWith,
     DateTimeOffset At) : IDomainEvent;
 
 public sealed record ItemAdded(
@@ -26,7 +27,7 @@ public sealed record ItemAdded(
     ItemId ItemId,
     ItemName Name,
     Quantity Quantity,
-    MemberId AddedBy,
+    UserId AddedBy,
     DateTimeOffset At) : IDomainEvent;
 
 public sealed record ItemQuantityIncreased(
@@ -34,25 +35,37 @@ public sealed record ItemQuantityIncreased(
     ItemId ItemId,
     Quantity Added,
     Quantity NewQuantity,
-    MemberId By,
+    UserId By,
     DateTimeOffset At) : IDomainEvent;
 
 public sealed record ItemRemoved(
     ShoppingListId ListId,
     ItemId ItemId,
-    MemberId RemovedBy,
+    UserId RemovedBy,
     DateTimeOffset At) : IDomainEvent;
 
 public sealed record ItemMarkedAsBought(
     ShoppingListId ListId,
     ItemId ItemId,
-    MemberId BoughtBy,
+    UserId BoughtBy,
     DateTimeOffset At) : IDomainEvent;
 
 public sealed record ItemBoughtUndone(
     ShoppingListId ListId,
     ItemId ItemId,
-    MemberId By,
+    UserId By,
+    DateTimeOffset At) : IDomainEvent;
+
+public sealed record ListShared(
+    ShoppingListId ListId,
+    UserId SharedWith,
+    UserId By,
+    DateTimeOffset At) : IDomainEvent;
+
+public sealed record ListUnshared(
+    ShoppingListId ListId,
+    UserId RemovedUser,
+    UserId By,
     DateTimeOffset At) : IDomainEvent;
 
 public sealed record ShoppingListClosed(
@@ -60,5 +73,5 @@ public sealed record ShoppingListClosed(
     Store? Store,
     IReadOnlyList<ItemId> BoughtItemIds,
     IReadOnlyList<ItemId> CarriedOverItemIds,
-    MemberId ClosedBy,
+    UserId ClosedBy,
     DateTimeOffset At) : IDomainEvent;

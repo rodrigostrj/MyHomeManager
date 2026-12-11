@@ -8,16 +8,18 @@ namespace Shopping.Application.Ports;
 /// </summary>
 public interface IShoppingListRepository
 {
-    /// <summary>
-    /// Returns the household's open list, or null if it has none yet.
-    /// Implementations find it through the current-list projection.
-    /// </summary>
-    Task<ShoppingList?> FindOpenListAsync(HouseholdId householdId, CancellationToken cancellationToken);
+    /// <summary>Loads any list by id, open or closed. Returns null if it does not exist.</summary>
+    Task<ShoppingList?> GetAsync(ShoppingListId listId, CancellationToken cancellationToken);
+
+    /// <summary>Returns the owner's open list, or null if the owner has none yet.</summary>
+    Task<ShoppingList?> FindOwnOpenListAsync(UserId owner, CancellationToken cancellationToken);
+
+    /// <summary>Returns every open list the user owns or was given access to.</summary>
+    Task<IReadOnlyList<ShoppingList>> FindAccessibleOpenListsAsync(UserId user, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Stages the list's uncommitted events. Works for both a new list (its ShoppingListOpened
-    /// event is uncommitted) and an existing one. Nothing is durable until
-    /// <see cref="IUnitOfWork.CommitAsync"/> is called.
+    /// Stages the list's uncommitted events. Works for a new list (its ShoppingListOpened event is uncommitted)
+    /// and an existing one. Nothing is durable until <see cref="IUnitOfWork.CommitAsync"/> is called.
     /// </summary>
     Task SaveAsync(ShoppingList list, CancellationToken cancellationToken);
 }

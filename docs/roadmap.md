@@ -21,7 +21,9 @@ Each phase should end with something usable at home **and** something worth writ
 - [x] ADR-0003 Shopping lists follow "Closing the Books"
 - [x] ADR-0004 Closing a list never depends on AI
 - [x] ADR-0005 English first, localized interfaces
-- [ ] ADR-0006 Consistency for "exactly one open list per household"
+- [x] ADR-0006 Exactly one open list per owner
+- [x] ADR-0007 Lists have one owner and can be shared with other users
+- [x] ADR-0008 Sign-in with Google or Microsoft; identity derived from email
 - [ ] C4 context diagram
 - [ ] Validate Alexa locale and build a "hello world" skill in the developer console (no code)
 - [ ] Habit test: use a ready-made list skill for 1–2 weeks with the invocation name

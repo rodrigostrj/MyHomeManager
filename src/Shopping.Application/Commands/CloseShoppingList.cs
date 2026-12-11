@@ -5,11 +5,11 @@ using Shopping.Domain.ShoppingLists.ValueObjects;
 
 namespace Shopping.Application.Commands;
 
-public sealed record CloseShoppingListCommand(HouseholdId HouseholdId, string? Store, MemberId ClosedBy);
+public sealed record CloseShoppingListCommand(ShoppingListId ListId, UserId By, string? Store);
 
 /// <summary>
-/// Closes the open list and opens the next one with the pending items carried over.
-/// Both streams are staged and committed together, so the household always has exactly one open list.
+/// Closes the list and opens the owner's next list with the pending items and the sharing carried over.
+/// Both streams are staged and committed together, so the owner always has exactly one open list.
 /// </summary>
 public sealed class CloseShoppingListHandler(
     IShoppingListRepository lists,
@@ -19,17 +19,16 @@ public sealed class CloseShoppingListHandler(
     public async Task HandleAsync(CloseShoppingListCommand command, CancellationToken cancellationToken = default)
     {
         var at = timeProvider.GetUtcNow();
-        var current = await OpenListResolver.GetOrOpenAsync(lists, command.HouseholdId, at, cancellationToken);
+        var current = await ListCommandSupport.LoadAsync(lists, command.ListId, cancellationToken);
 
-        // Throws if nothing has been bought, so no next list is created in that case.
         var store = string.IsNullOrWhiteSpace(command.Store) ? (Store?)null : new Store(command.Store);
-        current.Close(store, command.ClosedBy, at);
+        current.Close(store, command.By, at);
 
         var carriedOver = current.PendingItems
             .Select(item => new CarriedOverItem(ItemId.New(), item.Name, item.Quantity, item.AddedBy, current.Id))
             .ToList();
 
-        var next = ShoppingList.Open(command.HouseholdId, current.Number + 1, carriedOver, at);
+        var next = ShoppingList.Open(current.OwnerId, current.Number + 1, carriedOver, current.SharedWith, at);
 
         await lists.SaveAsync(current, cancellationToken);
         await lists.SaveAsync(next, cancellationToken);

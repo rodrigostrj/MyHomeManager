@@ -4,7 +4,7 @@ using Shopping.Domain.ShoppingLists;
 
 namespace Shopping.Application.Commands;
 
-public sealed record UndoItemBoughtCommand(HouseholdId HouseholdId, ItemId ItemId, MemberId By);
+public sealed record UndoItemBoughtCommand(ShoppingListId ListId, ItemId ItemId, UserId By);
 
 public sealed class UndoItemBoughtHandler(
     IShoppingListRepository lists,
@@ -13,10 +13,9 @@ public sealed class UndoItemBoughtHandler(
 {
     public async Task HandleAsync(UndoItemBoughtCommand command, CancellationToken cancellationToken = default)
     {
-        var at = timeProvider.GetUtcNow();
-        var list = await OpenListResolver.GetOrOpenAsync(lists, command.HouseholdId, at, cancellationToken);
+        var list = await ListCommandSupport.LoadAsync(lists, command.ListId, cancellationToken);
 
-        list.UndoBought(command.ItemId, command.By, at);
+        list.UndoBought(command.ItemId, command.By, timeProvider.GetUtcNow());
 
         await lists.SaveAsync(list, cancellationToken);
         await unitOfWork.CommitAsync(cancellationToken);

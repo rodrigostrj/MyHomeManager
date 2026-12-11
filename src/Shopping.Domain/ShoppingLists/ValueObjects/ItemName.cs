@@ -4,7 +4,7 @@ using System.Text;
 namespace Shopping.Domain.ShoppingLists.ValueObjects;
 
 /// <summary>
-/// The name of an item, stored as the household typed it (trimmed).
+/// The name of an item, stored as the user typed it (trimmed).
 /// Equality ignores case and accents: "Café" equals "cafe".
 /// </summary>
 public readonly struct ItemName : IEquatable<ItemName>

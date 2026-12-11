@@ -28,6 +28,32 @@ MyHomeManager helps a household with three everyday problems:
 - [Shopping domain model](docs/domain/shopping.md) — language, aggregate, events, rules
 - [Architecture Decision Records](docs/adr/README.md)
 
+## Local development
+
+Needs Docker and the .NET 10 SDK. From the repository root:
+
+```bash
+cp .env.example .env   # once: set POSTGRES_PASSWORD (.env is git-ignored)
+make dev               # start PostgreSQL in Docker, then the API with Swagger at http://localhost:5183/swagger
+make test              # run all test projects
+make help              # list every command (the Makefile is the source of truth)
+```
+
+The API's secrets are kept in .NET user secrets, not in the repository. Set the database connection
+string (use the same password as in `.env`) and the Google settings once:
+
+```bash
+dotnet user-secrets set "ConnectionStrings:Shopping" "Host=localhost;Port=5432;Database=myhomemanager;Username=postgres;Password=<POSTGRES_PASSWORD>" --project src/Presentation/Shopping.Api
+dotnet user-secrets set "Authentication:Google:ClientId" "<your Google web client id>" --project src/Presentation/Shopping.Api
+dotnet user-secrets set "Authentication:Google:ClientSecret" "<your Google client secret>" --project src/Presentation/Shopping.Api
+```
+
+Sign-in uses Google or Microsoft tokens. The Microsoft client id (`Authentication:Microsoft:ClientId`)
+is set the same way.
+
+The stored events from the earlier household model are not compatible. After pulling this change,
+run `make reset` once to drop the local database.
+
 ## Planned stack (not final)
 
 .NET 10 (LTS) · .NET Aspire · PostgreSQL + Marten · Angular · Blazor · Azure Container Apps ·

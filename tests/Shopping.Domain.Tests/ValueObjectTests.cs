@@ -71,6 +71,25 @@ public class QuantityTests
     }
 
     [Fact]
+    public void Create_AboveMaximum_Throws()
+    {
+        Assert.Equal(100, Quantity.Max);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Quantity(Quantity.Max + 1));
+    }
+
+    [Fact]
+    public void Create_AtMaximum_IsAccepted()
+    {
+        Assert.Equal(Quantity.Max, new Quantity(Quantity.Max).Value);
+    }
+
+    [Fact]
+    public void Add_BeyondMaximum_Throws()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Quantity(60).Add(new Quantity(41)));
+    }
+
+    [Fact]
     public void One_IsOne()
     {
         Assert.Equal(1, Quantity.One.Value);

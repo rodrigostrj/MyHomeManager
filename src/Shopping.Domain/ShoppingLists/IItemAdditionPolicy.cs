@@ -9,7 +9,7 @@ namespace Shopping.Domain.ShoppingLists;
 /// </summary>
 public interface IItemAdditionPolicy
 {
-    bool CanAdd(ShoppingList list, ItemName name, Quantity quantity, MemberId requestedBy);
+    bool CanAdd(ShoppingList list, ItemName name, Quantity quantity, UserId requestedBy);
 }
 
 public sealed class AcceptAllItemAdditions : IItemAdditionPolicy
@@ -20,5 +20,5 @@ public sealed class AcceptAllItemAdditions : IItemAdditionPolicy
     {
     }
 
-    public bool CanAdd(ShoppingList list, ItemName name, Quantity quantity, MemberId requestedBy) => true;
+    public bool CanAdd(ShoppingList list, ItemName name, Quantity quantity, UserId requestedBy) => true;
 }

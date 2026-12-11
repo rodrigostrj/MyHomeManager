@@ -11,25 +11,29 @@ public class ItemHandlerTests
 
     private readonly InMemoryShoppingStore _store = new();
     private readonly FixedTimeProvider _time = new(Start);
-    private readonly HouseholdId _household = HouseholdId.New();
-    private readonly MemberId _alice = MemberId.New();
+    private readonly UserId _alice = UserId.FromEmail("alice@example.com");
+    private readonly UserId _bob = UserId.FromEmail("bob@example.com");
+    private readonly UserId _stranger = UserId.FromEmail("stranger@example.com");
 
     private AddItemHandler AddItem => new(_store, _store, _time);
     private RemoveItemHandler RemoveItem => new(_store, _store, _time);
     private MarkItemAsBoughtHandler MarkBought => new(_store, _store, _time);
     private UndoItemBoughtHandler UndoBought => new(_store, _store, _time);
 
-    private ShoppingList OpenList() =>
-        _store.ListsOf(_household).Single(list => list.Status == ListStatus.Open);
+    private async Task<ShoppingListId> OpenListAsync(UserId owner) =>
+        await new OpenMyListHandler(_store, _store, _time).HandleAsync(new OpenMyListCommand(owner));
+
+    private ShoppingList ListOf(ShoppingListId listId) =>
+        _store.ListsOf(_alice).Concat(_store.ListsOf(_bob)).Single(list => list.Id == listId);
 
     [Fact]
-    public async Task AddItem_FirstUseOfHousehold_OpensListOneAndAddsItem()
+    public async Task AddItem_AddsPendingItemWithTrimmedName()
     {
-        await AddItem.HandleAsync(new AddItemCommand(_household, "  Milk ", null, _alice));
+        var listId = await OpenListAsync(_alice);
 
-        var list = OpenList();
-        Assert.Equal(1, list.Number);
-        var item = Assert.Single(list.Items);
+        await AddItem.HandleAsync(new AddItemCommand(listId, _alice, "  Milk ", null));
+
+        var item = Assert.Single(ListOf(listId).Items);
         Assert.Equal("Milk", item.Name.Value);
         Assert.Equal(Quantity.One, item.Quantity);
     }
@@ -37,62 +41,91 @@ public class ItemHandlerTests
     [Fact]
     public async Task AddItem_WithQuantity_UsesGivenQuantity()
     {
-        await AddItem.HandleAsync(new AddItemCommand(_household, "Eggs", 12, _alice));
+        var listId = await OpenListAsync(_alice);
 
-        Assert.Equal(new Quantity(12), Assert.Single(OpenList().Items).Quantity);
+        await AddItem.HandleAsync(new AddItemCommand(listId, _alice, "Eggs", 12));
+
+        Assert.Equal(new Quantity(12), Assert.Single(ListOf(listId).Items).Quantity);
     }
 
     [Fact]
     public async Task AddItem_InvalidName_ThrowsAndPersistsNothing()
     {
-        await Assert.ThrowsAsync<ArgumentException>(() =>
-            AddItem.HandleAsync(new AddItemCommand(_household, "   ", null, _alice)));
+        var listId = await OpenListAsync(_alice);
+        var commitsBefore = _store.CommitCount;
 
-        Assert.Equal(0, _store.CommitCount);
-        Assert.Empty(_store.ListsOf(_household));
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            AddItem.HandleAsync(new AddItemCommand(listId, _alice, "   ", null)));
+
+        Assert.Equal(commitsBefore, _store.CommitCount);
+        Assert.Empty(ListOf(listId).Items);
     }
 
     [Fact]
     public async Task AddItem_InvalidQuantity_ThrowsAndPersistsNothing()
     {
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
-            AddItem.HandleAsync(new AddItemCommand(_household, "Milk", 0, _alice)));
+        var listId = await OpenListAsync(_alice);
 
-        Assert.Equal(0, _store.CommitCount);
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+            AddItem.HandleAsync(new AddItemCommand(listId, _alice, "Milk", 0)));
+
+        Assert.Empty(ListOf(listId).Items);
     }
 
     [Fact]
-    public async Task RemoveItem_PendingItem_RemovesFromOpenList()
+    public async Task AddItem_ToUnknownList_ThrowsListNotFound()
     {
-        await AddItem.HandleAsync(new AddItemCommand(_household, "Milk", null, _alice));
-        var milk = OpenList().Items.Single().Id;
+        await Assert.ThrowsAsync<ListNotFoundException>(() =>
+            AddItem.HandleAsync(new AddItemCommand(ShoppingListId.New(), _alice, "Milk", null)));
+    }
 
-        await RemoveItem.HandleAsync(new RemoveItemCommand(_household, milk, _alice));
+    [Fact]
+    public async Task AddItem_ByUserWithoutAccess_ThrowsAndPersistsNothing()
+    {
+        var listId = await OpenListAsync(_alice);
 
-        Assert.Empty(OpenList().Items);
+        await Assert.ThrowsAsync<NotAListMemberException>(() =>
+            AddItem.HandleAsync(new AddItemCommand(listId, _stranger, "Milk", null)));
+
+        Assert.Empty(ListOf(listId).Items);
+    }
+
+    [Fact]
+    public async Task RemoveItem_PendingItem_RemovesFromList()
+    {
+        var listId = await OpenListAsync(_alice);
+        await AddItem.HandleAsync(new AddItemCommand(listId, _alice, "Milk", null));
+        var milk = ListOf(listId).Items.Single().Id;
+
+        await RemoveItem.HandleAsync(new RemoveItemCommand(listId, milk, _alice));
+
+        Assert.Empty(ListOf(listId).Items);
     }
 
     [Fact]
     public async Task MarkBoughtThenUndo_RoundTripsItemStatus()
     {
-        await AddItem.HandleAsync(new AddItemCommand(_household, "Milk", null, _alice));
-        var milk = OpenList().Items.Single().Id;
+        var listId = await OpenListAsync(_alice);
+        await AddItem.HandleAsync(new AddItemCommand(listId, _alice, "Milk", null));
+        var milk = ListOf(listId).Items.Single().Id;
 
-        await MarkBought.HandleAsync(new MarkItemAsBoughtCommand(_household, milk, _alice));
-        Assert.Equal(ItemStatus.Bought, OpenList().Items.Single().Status);
+        await MarkBought.HandleAsync(new MarkItemAsBoughtCommand(listId, milk, _alice));
+        Assert.Equal(ItemStatus.Bought, ListOf(listId).Items.Single().Status);
 
-        await UndoBought.HandleAsync(new UndoItemBoughtCommand(_household, milk, _alice));
-        Assert.Equal(ItemStatus.Pending, OpenList().Items.Single().Status);
+        await UndoBought.HandleAsync(new UndoItemBoughtCommand(listId, milk, _alice));
+        Assert.Equal(ItemStatus.Pending, ListOf(listId).Items.Single().Status);
     }
 
     [Fact]
-    public async Task Commands_OnlyAffectTheHouseholdsOwnList()
+    public async Task SharedMember_CanAddItemsToTheSharedList()
     {
-        var otherHousehold = HouseholdId.New();
-        await AddItem.HandleAsync(new AddItemCommand(otherHousehold, "Milk", null, _alice));
-        var otherMilk = _store.ListsOf(otherHousehold).Single().Items.Single().Id;
+        var listId = await OpenListAsync(_alice);
+        await new ShareListHandler(_store, _store, _time)
+            .HandleAsync(new ShareListCommand(listId, _alice, _bob));
 
-        await Assert.ThrowsAsync<ItemNotFoundException>(() =>
-            RemoveItem.HandleAsync(new RemoveItemCommand(_household, otherMilk, _alice)));
+        await AddItem.HandleAsync(new AddItemCommand(listId, _bob, "Bread", null));
+
+        var item = Assert.Single(ListOf(listId).Items);
+        Assert.Equal(_bob, item.AddedBy);
     }
 }

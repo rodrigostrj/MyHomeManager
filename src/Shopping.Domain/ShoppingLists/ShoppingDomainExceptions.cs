@@ -5,6 +5,15 @@ namespace Shopping.Domain.ShoppingLists;
 /// <summary>Base type for business rule violations raised by the shopping domain.</summary>
 public abstract class ShoppingDomainException(string message) : Exception(message);
 
+public sealed class ListNotFoundException(ShoppingListId listId)
+    : ShoppingDomainException($"Shopping list {listId.Value} was not found.");
+
+public sealed class NotAListMemberException(ShoppingListId listId)
+    : ShoppingDomainException($"You do not have access to shopping list {listId.Value}.");
+
+public sealed class OnlyOwnerException(ShoppingListId listId)
+    : ShoppingDomainException($"Only the owner can share or unshare shopping list {listId.Value}.");
+
 public sealed class ListClosedException(ShoppingListId listId)
     : ShoppingDomainException($"Shopping list {listId.Value} is closed.");
 

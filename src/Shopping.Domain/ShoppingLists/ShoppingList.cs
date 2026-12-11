@@ -4,12 +4,14 @@ using Shopping.Domain.ShoppingLists.ValueObjects;
 namespace Shopping.Domain.ShoppingLists;
 
 /// <summary>
-/// One shopping cycle (usually one trip to the store). The aggregate root and the consistency
-/// boundary for its items. Event-sourced: commands raise events, and state is derived by applying them.
+/// One shopping cycle (usually one trip to the store), owned by one user and optionally shared with others.
+/// The aggregate root and the consistency boundary for its items. Event-sourced: commands raise events,
+/// and state is derived by applying them.
 /// </summary>
 public sealed class ShoppingList
 {
     private readonly List<ListItem> _items = [];
+    private readonly List<UserId> _sharedWith = [];
     private readonly List<IDomainEvent> _uncommittedEvents = [];
 
     private ShoppingList()
@@ -18,7 +20,7 @@ public sealed class ShoppingList
 
     public ShoppingListId Id { get; private set; }
 
-    public HouseholdId HouseholdId { get; private set; }
+    public UserId OwnerId { get; private set; }
 
     public int Number { get; private set; }
 
@@ -32,28 +34,36 @@ public sealed class ShoppingList
 
     public IReadOnlyList<ListItem> Items => _items;
 
+    /// <summary>Users other than the owner who can use this list. They can add, buy, remove and close, but not share.</summary>
+    public IReadOnlyList<UserId> SharedWith => _sharedWith;
+
     public IEnumerable<ListItem> PendingItems => _items.Where(item => item.Status == ItemStatus.Pending);
 
     public IEnumerable<ListItem> BoughtItems => _items.Where(item => item.Status == ItemStatus.Bought);
 
     public IReadOnlyList<IDomainEvent> UncommittedEvents => _uncommittedEvents;
 
-    /// <summary>Opens list number <paramref name="number"/> for a household, with the items carried over.</summary>
+    public bool CanAccess(UserId user) => user == OwnerId || _sharedWith.Contains(user);
+
+    /// <summary>Opens list number <paramref name="number"/> for an owner, with carried-over items and sharing.</summary>
     public static ShoppingList Open(
-        HouseholdId householdId,
+        UserId owner,
         int number,
         IEnumerable<CarriedOverItem> carriedOverItems,
+        IEnumerable<UserId> sharedWith,
         DateTimeOffset at)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(number, 1);
         ArgumentNullException.ThrowIfNull(carriedOverItems);
+        ArgumentNullException.ThrowIfNull(sharedWith);
 
         var list = new ShoppingList();
         list.Raise(new ShoppingListOpened(
             ShoppingListId.New(),
-            householdId,
+            owner,
             number,
             carriedOverItems.ToList(),
+            sharedWith.Where(user => user != owner).Distinct().ToList(),
             at));
 
         return list;
@@ -78,11 +88,12 @@ public sealed class ShoppingList
     /// </summary>
     public void AddItem(
         ItemName name,
-        MemberId by,
+        UserId by,
         DateTimeOffset at,
         Quantity? quantity = null,
         IItemAdditionPolicy? policy = null)
     {
+        EnsureCanAccess(by);
         EnsureOpen();
 
         var amount = quantity ?? Quantity.One;
@@ -108,8 +119,9 @@ public sealed class ShoppingList
         }
     }
 
-    public void RemoveItem(ItemId itemId, MemberId by, DateTimeOffset at)
+    public void RemoveItem(ItemId itemId, UserId by, DateTimeOffset at)
     {
+        EnsureCanAccess(by);
         EnsureOpen();
 
         var item = FindItem(itemId);
@@ -120,8 +132,9 @@ public sealed class ShoppingList
         Raise(new ItemRemoved(Id, itemId, by, at));
     }
 
-    public void MarkAsBought(ItemId itemId, MemberId by, DateTimeOffset at)
+    public void MarkAsBought(ItemId itemId, UserId by, DateTimeOffset at)
     {
+        EnsureCanAccess(by);
         EnsureOpen();
 
         var item = FindItem(itemId);
@@ -132,8 +145,9 @@ public sealed class ShoppingList
         Raise(new ItemMarkedAsBought(Id, itemId, by, at));
     }
 
-    public void UndoBought(ItemId itemId, MemberId by, DateTimeOffset at)
+    public void UndoBought(ItemId itemId, UserId by, DateTimeOffset at)
     {
+        EnsureCanAccess(by);
         EnsureOpen();
 
         var item = FindItem(itemId);
@@ -144,12 +158,42 @@ public sealed class ShoppingList
         Raise(new ItemBoughtUndone(Id, itemId, by, at));
     }
 
+    /// <summary>Gives another user access to this list. Only the owner can do it. Sharing twice changes nothing.</summary>
+    public void Share(UserId target, UserId by, DateTimeOffset at)
+    {
+        EnsureCanAccess(by);
+        EnsureOwner(by);
+        EnsureOpen();
+
+        if (target == OwnerId)
+            throw new ArgumentException("The owner already has access to the list.", nameof(target));
+
+        if (_sharedWith.Contains(target))
+            return;
+
+        Raise(new ListShared(Id, target, by, at));
+    }
+
+    /// <summary>Removes a user's access to this list. Only the owner can do it. Unsharing a non-member changes nothing.</summary>
+    public void Unshare(UserId target, UserId by, DateTimeOffset at)
+    {
+        EnsureCanAccess(by);
+        EnsureOwner(by);
+        EnsureOpen();
+
+        if (!_sharedWith.Contains(target))
+            return;
+
+        Raise(new ListUnshared(Id, target, by, at));
+    }
+
     /// <summary>
     /// Closes the list. At least one item must be bought. Pending items become carried over
     /// and must be moved to the next list by the caller, in the same transaction.
     /// </summary>
-    public void Close(Store? store, MemberId by, DateTimeOffset at)
+    public void Close(Store? store, UserId by, DateTimeOffset at)
     {
+        EnsureCanAccess(by);
         EnsureOpen();
 
         if (!BoughtItems.Any())
@@ -176,10 +220,11 @@ public sealed class ShoppingList
         {
             case ShoppingListOpened opened:
                 Id = opened.ListId;
-                HouseholdId = opened.HouseholdId;
+                OwnerId = opened.OwnerId;
                 Number = opened.Number;
                 Status = ListStatus.Open;
                 OpenedAt = opened.At;
+                _sharedWith.AddRange(opened.SharedWith);
 
                 foreach (var carried in opened.CarriedOverItems)
                 {
@@ -212,6 +257,14 @@ public sealed class ShoppingList
                 FindItem(undone.ItemId).UndoBought();
                 break;
 
+            case ListShared shared:
+                _sharedWith.Add(shared.SharedWith);
+                break;
+
+            case ListUnshared unshared:
+                _sharedWith.Remove(unshared.RemovedUser);
+                break;
+
             case ShoppingListClosed closed:
                 Status = ListStatus.Closed;
                 ClosedAt = closed.At;
@@ -221,6 +274,18 @@ public sealed class ShoppingList
             default:
                 throw new InvalidOperationException($"Unknown event type '{@event.GetType().Name}'.");
         }
+    }
+
+    private void EnsureCanAccess(UserId user)
+    {
+        if (!CanAccess(user))
+            throw new NotAListMemberException(Id);
+    }
+
+    private void EnsureOwner(UserId user)
+    {
+        if (user != OwnerId)
+            throw new OnlyOwnerException(Id);
     }
 
     private void EnsureOpen()

@@ -12,7 +12,7 @@ public sealed class ListItem
         ItemId id,
         ItemName name,
         Quantity quantity,
-        MemberId addedBy,
+        UserId addedBy,
         ShoppingListId? carriedOverFrom)
     {
         Id = id;
@@ -30,16 +30,16 @@ public sealed class ListItem
 
     public ItemStatus Status { get; private set; } = ItemStatus.Pending;
 
-    public MemberId AddedBy { get; }
+    public UserId AddedBy { get; }
 
-    public MemberId? BoughtBy { get; private set; }
+    public UserId? BoughtBy { get; private set; }
 
     /// <summary>The previous list this item was carried over from, if any.</summary>
     public ShoppingListId? CarriedOverFrom { get; }
 
     internal void SetQuantity(Quantity quantity) => Quantity = quantity;
 
-    internal void MarkBought(MemberId by)
+    internal void MarkBought(UserId by)
     {
         Status = ItemStatus.Bought;
         BoughtBy = by;

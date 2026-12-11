@@ -5,8 +5,8 @@ using Shopping.Domain.ShoppingLists.ValueObjects;
 
 namespace Shopping.Application.Commands;
 
-/// <summary>Raw input from an adapter (Alexa, chat, HTTP). Validation happens in the handler.</summary>
-public sealed record AddItemCommand(HouseholdId HouseholdId, string Name, int? Quantity, MemberId AddedBy);
+/// <summary>Raw input from an adapter (web, Alexa, chat). Validation happens in the handler.</summary>
+public sealed record AddItemCommand(ShoppingListId ListId, UserId By, string Name, int? Quantity);
 
 public sealed class AddItemHandler(
     IShoppingListRepository lists,
@@ -15,13 +15,12 @@ public sealed class AddItemHandler(
 {
     public async Task HandleAsync(AddItemCommand command, CancellationToken cancellationToken = default)
     {
-        var at = timeProvider.GetUtcNow();
-        var list = await OpenListResolver.GetOrOpenAsync(lists, command.HouseholdId, at, cancellationToken);
+        var list = await ListCommandSupport.LoadAsync(lists, command.ListId, cancellationToken);
 
         list.AddItem(
             ItemName.Create(command.Name),
-            command.AddedBy,
-            at,
+            command.By,
+            timeProvider.GetUtcNow(),
             command.Quantity is { } amount ? new Quantity(amount) : null);
 
         await lists.SaveAsync(list, cancellationToken);
