@@ -1,0 +1,54 @@
+<app-bottom-sheet
+  [heading]="'Share “' + title() + '”'"
+  description="People you share with can add, remove and tick items. Only you can share or unshare."
+  [(open)]="open"
+>
+  <form class="invite" [formRoot]="form" novalidate>
+    <div class="field">
+      <label for="share-email">Email of a Google or Microsoft account</label>
+      <input
+        id="share-email"
+        type="email"
+        inputmode="email"
+        autocomplete="email"
+        placeholder="name@example.com"
+        [formField]="form.email"
+      />
+    </div>
+    <button type="submit" class="btn btn-primary" [disabled]="form().submitting()">Share</button>
+  </form>
+  @if (form.email().touched() && form.email().invalid()) {
+    <span class="error">{{ form.email().errors()[0].message }}</span>
+  }
+
+  <h3 class="label">People with access</h3>
+  <ul>
+    <li>
+      <app-avatar [initials]="people.initials(list().ownerId)" [size]="40" />
+      <span class="text">
+        <span class="name">{{ people.displayName(list().ownerId) }} (you)</span>
+        <span class="email">{{ people.find(list().ownerId).email }}</span>
+      </span>
+      <span class="badge badge-accent">Owner</span>
+    </li>
+    @for (member of members(); track member.userId) {
+      <li>
+        <app-avatar [initials]="people.initials(member.userId)" [size]="40" />
+        <span class="text">
+          <span class="name">{{ people.displayName(member.userId) }}</span>
+          <span class="email">{{ member.email ?? 'Email not known on this device' }}</span>
+        </span>
+        @if (member.email; as address) {
+          <button
+            type="button"
+            class="remove"
+            [disabled]="removing() === member.userId"
+            (click)="unshare(address, member.userId)"
+          >
+            Remove
+          </button>
+        }
+      </li>
+    }
+  </ul>
+</app-bottom-sheet>
