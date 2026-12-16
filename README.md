@@ -51,6 +51,13 @@ dotnet user-secrets set "Authentication:Google:ClientSecret" "<your Google clien
 Sign-in uses Google or Microsoft tokens. The Microsoft client id (`Authentication:Microsoft:ClientId`)
 is set the same way.
 
+### Web app (PWA)
+
+The Angular PWA lives in [src/Presentation/Shopping.Web](src/Presentation/Shopping.Web/README.md) and needs
+Node.js 22.22+ or 24.15+. With the API running (`make dev`), run `make web` and open http://localhost:4200.
+Put the same Google and Microsoft client ids in `src/Presentation/Shopping.Web/public/config.json`.
+`make web-test` runs its unit tests.
+
 The stored events from the earlier household model are not compatible. After pulling this change,
 run `make reset` once to drop the local database.
 

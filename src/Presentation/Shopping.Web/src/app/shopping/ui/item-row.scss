@@ -1,0 +1,83 @@
+:host {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: var(--space-md) var(--space-lg);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 2px solid var(--color-text-disabled);
+  border-radius: var(--radius-full);
+  background: none;
+  color: var(--color-on-primary);
+
+  /* A bigger tap target than the 24px circle. */
+  position: relative;
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -10px;
+  }
+
+  :host(.bought) & {
+    border: none;
+    background: var(--color-primary);
+  }
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.name {
+  font-size: 16px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+
+  :host(.bought) & {
+    color: var(--color-text-disabled);
+    text-decoration: line-through;
+  }
+}
+
+.meta {
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.quantity {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-size: 13px;
+  font-weight: 600;
+
+  :host(.bought) & {
+    background: var(--color-bg);
+    color: var(--color-text-disabled);
+  }
+}
+
+.remove {
+  display: flex;
+  margin-right: -6px;
+  padding: 4px;
+  border: none;
+  background: none;
+  color: var(--color-text-disabled);
+}

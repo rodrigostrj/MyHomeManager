@@ -1,0 +1,141 @@
+@if (list.hasValue()) {
+  @let current = list.value();
+  <header class="app-bar">
+    <div class="title">
+      <h1>{{ labels.title(current) }}</h1>
+      <p>List #{{ current.number }}</p>
+    </div>
+    @if (members().length > 1) {
+      <div class="members" [attr.aria-label]="members().length + ' people with access'">
+        @for (member of members(); track member) {
+          <app-avatar [initials]="people.initials(member)" [label]="people.displayName(member)" />
+        }
+      </div>
+    }
+    @if (isOwner()) {
+      <button
+        type="button"
+        class="icon-button"
+        aria-label="Share list"
+        (click)="shareOpen.set(true)"
+      >
+        <svg lucideUserPlus [size]="20"></svg>
+      </button>
+    }
+  </header>
+
+  <main class="content">
+    <form class="add-bar" [formRoot]="quickForm" novalidate>
+      <label for="quick-add" class="visually-hidden">Add an item</label>
+      <input
+        id="quick-add"
+        placeholder="Add an item…"
+        autocomplete="off"
+        enterkeyhint="send"
+        [formField]="quickForm.name"
+      />
+      <button
+        type="button"
+        class="add-button"
+        aria-label="Add item with quantity"
+        (click)="openAddSheet()"
+      >
+        <svg lucidePlus [size]="22"></svg>
+      </button>
+    </form>
+
+    @if (total() === 0) {
+      <div class="empty">
+        <span class="illustration"><svg lucideShoppingCart [size]="44"></svg></span>
+        <h2>Nothing to buy yet</h2>
+        <p>Add the first item above. Everyone with access sees it right away.</p>
+      </div>
+    } @else {
+      @if (pending().length > 0) {
+        <h2 class="section-header">
+          To buy <span class="count">{{ pending().length }}</span>
+        </h2>
+        <ul>
+          @for (item of pending(); track item.itemId) {
+            <li>
+              <app-item-row
+                [item]="item"
+                [meta]="labels.itemMeta(item)"
+                [busy]="busyItems().has(item.itemId)"
+                (toggle)="toggle(item)"
+                (remove)="remove(item)"
+              />
+            </li>
+          }
+        </ul>
+      }
+      @if (bought().length > 0) {
+        <h2 class="section-header">
+          Bought <span class="count">{{ bought().length }}</span>
+        </h2>
+        <ul>
+          @for (item of bought(); track item.itemId) {
+            <li>
+              <app-item-row
+                [item]="item"
+                [meta]="labels.itemMeta(item)"
+                [busy]="busyItems().has(item.itemId)"
+                (toggle)="toggle(item)"
+              />
+            </li>
+          }
+        </ul>
+      }
+    }
+  </main>
+
+  @if (total() > 0) {
+    <footer class="footer">
+      <div class="progress">
+        <span>{{ bought().length }} of {{ total() }} bought</span>
+        <div
+          class="track"
+          role="progressbar"
+          aria-label="Bought"
+          [attr.aria-valuenow]="bought().length"
+          aria-valuemin="0"
+          [attr.aria-valuemax]="total()"
+        >
+          <div class="bar" [style.width.%]="progress() * 100"></div>
+        </div>
+      </div>
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="bought().length === 0"
+        [attr.title]="bought().length === 0 ? 'Tick at least one item first' : null"
+        (click)="closeOpen.set(true)"
+      >
+        Close list
+      </button>
+    </footer>
+  }
+
+  <app-add-item-sheet
+    [(open)]="addOpen"
+    [listId]="current.listId"
+    [initialName]="quick().name"
+    (added)="quick.set({ name: '' }); reload()"
+  />
+  @if (isOwner()) {
+    <app-share-sheet
+      [(open)]="shareOpen"
+      [list]="current"
+      [title]="labels.title(current)"
+      (changed)="reload()"
+    />
+  }
+  <app-close-list-sheet [(open)]="closeOpen" [list]="current" (closed)="onClosed($event)" />
+} @else if (list.error()) {
+  <div class="state">
+    <p>We could not load this list.</p>
+    <button type="button" class="btn btn-secondary" (click)="reload()">Try again</button>
+  </div>
+} @else {
+  <div class="state" aria-busy="true">Loading…</div>
+}

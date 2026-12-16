@@ -1,0 +1,72 @@
+.invite {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-sm);
+
+  .field {
+    flex: 1;
+
+    /* The label is wider than the input; let it run over the space above the button. */
+    label {
+      white-space: nowrap;
+    }
+  }
+}
+
+.error {
+  margin-top: calc(-1 * var(--space-sm));
+  font-size: 13px;
+  color: var(--color-danger);
+}
+
+.label {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.name {
+  font-weight: 500;
+}
+
+.email {
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.remove {
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-danger);
+}
