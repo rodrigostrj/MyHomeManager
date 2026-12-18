@@ -41,6 +41,9 @@ Settings are read at startup from `public/config.json`, so one build can be depl
 }
 ```
 
+For local development, put the client ids in `public/config.local.json` instead (git-ignored, merged on
+top of `config.json` in dev builds only); see [docs/local-setup.md](../../../docs/local-setup.md).
+
 The client ids must be the same ones the API validates (`Authentication:Google:ClientId`,
 `Authentication:Microsoft:ClientId`). They are public values, not secrets. A sign-in button stays disabled
 until its client id is set.

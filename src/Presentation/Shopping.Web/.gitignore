@@ -42,3 +42,6 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+
+# Local client ids for `ng serve` (see docs/local-setup.md)
+/public/config.local.json

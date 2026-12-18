@@ -55,7 +55,8 @@ is set the same way.
 
 The Angular PWA lives in [src/Presentation/Shopping.Web](src/Presentation/Shopping.Web/README.md) and needs
 Node.js 22.22+ or 24.15+. With the API running (`make dev`), run `make web` and open http://localhost:4200.
-Put the same Google and Microsoft client ids in `src/Presentation/Shopping.Web/public/config.json`.
+Put the same client ids in `src/Presentation/Shopping.Web/public/config.local.json` (git-ignored).
+Step by step, including the Google Cloud console: [docs/local-setup.md](docs/local-setup.md).
 `make web-test` runs its unit tests.
 
 The stored events from the earlier household model are not compatible. After pulling this change,
