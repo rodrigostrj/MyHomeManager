@@ -75,6 +75,40 @@ describe('ShoppingApi', () => {
     await expect(done).resolves.toBeUndefined();
   });
 
+  it('renames a list with PATCH /lists/:id', async () => {
+    const done = api.rename(id, 'Party');
+
+    const request = backend.expectOne(`https://api.test/lists/${id}`);
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({ name: 'Party' });
+    request.flush(null, { status: 204, statusText: 'No Content' });
+
+    await expect(done).resolves.toBeUndefined();
+  });
+
+  it('edits an item with PATCH and sends only the given fields', async () => {
+    const done = api.editItem(id, 'i', { quantity: 4 });
+
+    const request = backend.expectOne(`https://api.test/lists/${id}/items/i`);
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({ quantity: 4 });
+    request.flush(null, { status: 204, statusText: 'No Content' });
+
+    await expect(done).resolves.toBeUndefined();
+  });
+
+  it('loads the closed lists of the user as a resource', async () => {
+    const loaded = TestBed.runInInjectionContext(() => api.historyResource());
+
+    TestBed.tick();
+    const request = backend.expectOne('https://api.test/me/history');
+    expect(request.request.method).toBe('GET');
+    request.flush([fakeList({ status: 'Closed' })]);
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(loaded.value()[0].status).toBe('Closed');
+  });
+
   it('loads a list as a resource that follows the id', async () => {
     const loaded = TestBed.runInInjectionContext(() => {
       const idSignal = signal<string | undefined>(undefined);

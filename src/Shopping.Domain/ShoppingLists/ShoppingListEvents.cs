@@ -20,6 +20,13 @@ public sealed record ShoppingListOpened(
     int Number,
     IReadOnlyList<CarriedOverItem> CarriedOverItems,
     IReadOnlyList<UserId> SharedWith,
+    DateTimeOffset At,
+    ListName? Name = null) : IDomainEvent;
+
+public sealed record ListRenamed(
+    ShoppingListId ListId,
+    ListName Name,
+    UserId By,
     DateTimeOffset At) : IDomainEvent;
 
 public sealed record ItemAdded(
@@ -35,6 +42,15 @@ public sealed record ItemQuantityIncreased(
     ItemId ItemId,
     Quantity Added,
     Quantity NewQuantity,
+    UserId By,
+    DateTimeOffset At) : IDomainEvent;
+
+/// <summary>An item's name and quantity after an edit. Carries the full new state, so replay needs no diffing.</summary>
+public sealed record ItemEdited(
+    ShoppingListId ListId,
+    ItemId ItemId,
+    ItemName Name,
+    Quantity Quantity,
     UserId By,
     DateTimeOffset At) : IDomainEvent;
 

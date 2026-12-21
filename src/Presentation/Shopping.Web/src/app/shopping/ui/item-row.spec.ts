@@ -32,6 +32,17 @@ describe('ItemRow', () => {
     expect(fixture.nativeElement.querySelector('.remove')).toBeNull();
   });
 
+  it('opens the editor from the name of a pending item only', async () => {
+    const pending = await render('Pending');
+    const edit = vi.fn();
+    pending.componentInstance.edit.subscribe(edit);
+    pending.nativeElement.querySelector('[aria-label="Edit Milk"]').click();
+    expect(edit).toHaveBeenCalledOnce();
+
+    const bought = await render('Bought');
+    expect(bought.nativeElement.querySelector('[aria-label="Edit Milk"]')).toBeNull();
+  });
+
   it('emits toggle and remove', async () => {
     const fixture = await render('Pending');
     const toggle = vi.fn();

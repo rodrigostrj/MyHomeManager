@@ -26,6 +26,9 @@ public sealed class ItemNotPendingException(ItemId itemId)
 public sealed class ItemNotBoughtException(ItemId itemId)
     : ShoppingDomainException($"Item {itemId.Value} is not bought.");
 
+public sealed class DuplicateItemNameException(ItemName name)
+    : ShoppingDomainException($"An item named '{name}' is already pending on this list.");
+
 public sealed class NothingBoughtException()
     : ShoppingDomainException("Nothing has been bought yet. A list cannot be closed empty.");
 

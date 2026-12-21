@@ -17,6 +17,9 @@ public interface IShoppingListRepository
     /// <summary>Returns every open list the user owns or was given access to.</summary>
     Task<IReadOnlyList<ShoppingList>> FindAccessibleOpenListsAsync(UserId user, CancellationToken cancellationToken);
 
+    /// <summary>Returns every closed list the user was a member of when it closed (owner or shared with), newest first.</summary>
+    Task<IReadOnlyList<ShoppingList>> FindClosedListsAsync(UserId user, CancellationToken cancellationToken);
+
     /// <summary>
     /// Stages the list's uncommitted events. Works for a new list (its ShoppingListOpened event is uncommitted)
     /// and an existing one. Nothing is durable until <see cref="IUnitOfWork.CommitAsync"/> is called.

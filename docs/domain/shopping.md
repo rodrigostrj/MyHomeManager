@@ -18,6 +18,8 @@ are out of scope but the model leaves room for them.
 | **Carried-over item** | A pending item moved to the next list when the current one is closed. |
 | **Close the list** | End the cycle: bought items go to history, pending items are carried over to a new list. |
 | **Store** | Where the shopping happened (optional when closing). |
+| **List name** | A label for the list, e.g. "Weekly shop". New lists start as "My List". Any member can rename an open list, and the next list keeps the name. |
+| **History** | Every closed list the user owned or was shared with when it closed, newest first. |
 
 ## Model
 
@@ -88,6 +90,7 @@ previous list, enabling insights such as "detergent was carried over three times
 | `ItemName` | Not empty, max length, trimmed. Comparison ignores case and accents ("Café" = "cafe") |
 | `Quantity` | Integer ≥ 1, default 1. No unit in the MVP so that quantities can always be summed |
 | `Store` | A name in the MVP (e.g. "Corner Market"). May become an entity later |
+| `ListName` | Trimmed, 1 to 60 characters. Defaults to "My List" |
 
 ## Behaviour and rules
 
@@ -97,6 +100,8 @@ previous list, enabling insights such as "detergent was carried over three times
 | `Share` | Owner only. The target must be a different user. Sharing with someone already on the list does nothing | `ListShared` |
 | `Unshare` | Owner only. Removing someone who is not on the list does nothing | `ListUnshared` |
 | `AddItem` | Actor must be a member; list open. If a **pending** item with the same name exists, its quantity is increased instead of adding a new item. If the existing item is **bought**, a new pending item is added. Every addition goes through an *item addition policy* (accepts everything in the MVP) | `ItemAdded` or `ItemQuantityIncreased` |
+| `Rename` | Actor must be a member; list open. Same name changes nothing | `ListRenamed` |
+| `EditItem` | Actor must be a member; list open; item must be **pending**. Changes the name and/or the quantity (quantity is replaced, not added). The new name must not match another pending item. Omitted values stay. Nothing changed means no event | `ItemEdited` |
 | `RemoveItem` | Actor must be a member; list open; item must be **pending**. To remove a bought item, undo the purchase first | `ItemRemoved` |
 | `MarkAsBought` | Actor must be a member; list open; item must be pending | `ItemMarkedAsBought` |
 | `UndoBought` | Actor must be a member; list open; item must be bought | `ItemBoughtUndone` |
@@ -126,6 +131,8 @@ ItemQuantityIncreased  (ListId, ItemId, Added, NewQuantity, By, At)
 ItemRemoved            (ListId, ItemId, RemovedBy, At)
 ItemMarkedAsBought     (ListId, ItemId, BoughtBy, At)
 ItemBoughtUndone       (ListId, ItemId, By, At)
+ListRenamed            (ListId, Name, By, At)
+ItemEdited             (ListId, ItemId, Name, Quantity, By, At)
 ShoppingListClosed     (ListId, Store?, BoughtItemIds[], CarriedOverItemIds[], ClosedBy, At)
 ```
 
@@ -146,6 +153,14 @@ UndoItemBought      (ListId, ItemId, By)
 CloseShoppingList   (ListId, Store?, By)
 ShareList           (ListId, Target, By)            → owner only
 UnshareList         (ListId, Target, By)            → owner only
+RenameList          (ListId, By, Name)
+EditItem            (ListId, ItemId, By, Name?, Quantity?)   → at least one of Name or Quantity
+```
+
+## Queries (read side)
+
+```
+GetHistory          (By)                            → closed lists the user was a member of, newest first
 ```
 
 Queries: `GetCurrentList(Owner)`, `GetList(ListId, By)`, `GetAccessibleLists(By)`.

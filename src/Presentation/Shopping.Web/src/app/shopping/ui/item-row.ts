@@ -2,7 +2,10 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { LucideCheck, LucideX } from '@lucide/angular';
 import type { ListItem } from '../data/models';
 
-/** Figma "Item row" (Pending / Bought). The circle toggles the item; the cross removes a pending item. */
+/**
+ * Figma "Item row" (Pending / Bought). The circle toggles the item; the name opens the editor and
+ * the cross removes a pending item. Bought items cannot be edited.
+ */
 @Component({
   selector: 'app-item-row',
   imports: [LucideCheck, LucideX],
@@ -20,10 +23,23 @@ import type { ListItem } from '../data/models';
         <svg lucideCheck [size]="16" [strokeWidth]="3"></svg>
       }
     </button>
-    <div class="text">
-      <span class="name">{{ item().name }}</span>
-      <span class="meta">{{ meta() }}</span>
-    </div>
+    @if (bought()) {
+      <div class="text">
+        <span class="name">{{ item().name }}</span>
+        <span class="meta">{{ meta() }}</span>
+      </div>
+    } @else {
+      <button
+        type="button"
+        class="text edit"
+        [attr.aria-label]="'Edit ' + item().name"
+        [disabled]="busy()"
+        (click)="edit.emit()"
+      >
+        <span class="name">{{ item().name }}</span>
+        <span class="meta">{{ meta() }}</span>
+      </button>
+    }
     <span class="quantity" [attr.aria-label]="'Quantity ' + item().quantity"
       >×{{ item().quantity }}</span
     >
@@ -50,6 +66,7 @@ export class ItemRow {
   readonly busy = input(false);
 
   readonly toggle = output<void>();
+  readonly edit = output<void>();
   readonly remove = output<void>();
 
   protected readonly bought = computed(() => this.item().status === 'Bought');

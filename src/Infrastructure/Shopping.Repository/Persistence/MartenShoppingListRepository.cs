@@ -58,6 +58,25 @@ internal sealed class MartenShoppingListRepository(IDocumentSession session) : I
         return lists;
     }
 
+    public async Task<IReadOnlyList<ShoppingList>> FindClosedListsAsync(UserId user, CancellationToken cancellationToken)
+    {
+        var history = await session.Query<ListHistoryView>()
+            .Where(entry => entry.Members.Contains(user.Value))
+            .ToListAsync(cancellationToken);
+
+        var lists = new List<ShoppingList>();
+
+        foreach (var entry in history)
+        {
+            var list = await GetAsync(new ShoppingListId(entry.Id), cancellationToken);
+
+            if (list is not null && list.Status == ListStatus.Closed)
+                lists.Add(list);
+        }
+
+        return lists.OrderByDescending(list => list.ClosedAt).ToList();
+    }
+
     public Task SaveAsync(ShoppingList list, CancellationToken cancellationToken)
     {
         var events = list.UncommittedEvents.Cast<object>().ToArray();
@@ -78,6 +97,11 @@ internal sealed class MartenShoppingListRepository(IDocumentSession session) : I
         {
             _closedInSession.Add(list.OwnerId);
             RemoveMemberships(list, list.Id, [list.OwnerId, .. list.SharedWith]);
+            session.Store(new ListHistoryView
+            {
+                Id = list.Id.Value,
+                Members = [list.OwnerId.Value, .. list.SharedWith.Select(user => user.Value)]
+            });
             return Task.CompletedTask;
         }
 

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { LucideHistory, LucideShoppingCart, LucideUser } from '@lucide/angular';
 
-/** Figma "Bottom nav": Lists, History (not built yet), Account. */
+/** Figma "Bottom nav": Lists, History, Account. */
 @Component({
   selector: 'app-bottom-nav',
   imports: [RouterLink, RouterLinkActive, LucideShoppingCart, LucideHistory, LucideUser],
@@ -12,10 +12,10 @@ import { LucideHistory, LucideShoppingCart, LucideUser } from '@lucide/angular';
         <svg lucideShoppingCart></svg>
         <span>Lists</span>
       </a>
-      <span class="tab" aria-disabled="true">
+      <a routerLink="/history" routerLinkActive="active" ariaCurrentWhenActive="page">
         <svg lucideHistory></svg>
-        <span>History · soon</span>
-      </span>
+        <span>History</span>
+      </a>
       <a routerLink="/account" routerLinkActive="active" ariaCurrentWhenActive="page">
         <svg lucideUser></svg>
         <span>Account</span>
@@ -31,8 +31,7 @@ import { LucideHistory, LucideShoppingCart, LucideUser } from '@lucide/angular';
       border-top: 1px solid var(--color-border);
       background: var(--color-surface);
     }
-    a,
-    .tab {
+    a {
       flex: 1;
       display: flex;
       flex-direction: column;
@@ -43,9 +42,6 @@ import { LucideHistory, LucideShoppingCart, LucideUser } from '@lucide/angular';
       font-weight: 500;
       color: var(--color-text-muted);
       text-decoration: none;
-    }
-    .tab {
-      cursor: default;
     }
     a.active {
       color: var(--color-primary);

@@ -54,8 +54,13 @@ export function fakeItem(overrides: Partial<ListItem> = {}): ListItem {
 export function fakeList(overrides: Partial<ShoppingList> = {}): ShoppingList {
   return {
     listId: '11111111-1111-4111-8111-111111111111',
+    name: 'Weekly shop',
     number: 12,
     ownerId: RODRIGO.userId,
+    status: 'Open',
+    openedAt: '2026-12-01T09:00:00Z',
+    closedAt: null,
+    store: null,
     sharedWith: [],
     items: [],
     ...overrides,

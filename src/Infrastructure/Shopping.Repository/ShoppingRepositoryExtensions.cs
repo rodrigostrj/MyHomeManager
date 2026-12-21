@@ -25,6 +25,7 @@ public static class ShoppingRepositoryExtensions
                         json.Converters.Add(new ItemNameJsonConverter());
                         json.Converters.Add(new QuantityJsonConverter());
                         json.Converters.Add(new StoreJsonConverter());
+                        json.Converters.Add(new ListNameJsonConverter());
                     });
 
                 foreach (var eventType in EventTypes())

@@ -24,6 +24,14 @@ internal sealed class InMemoryShoppingStore : IShoppingListRepository, IUnitOfWo
     public Task<IReadOnlyList<ShoppingList>> FindAccessibleOpenListsAsync(UserId user, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<ShoppingList>>(OpenLists().Where(list => list.CanAccess(user)).ToList());
 
+    public Task<IReadOnlyList<ShoppingList>> FindClosedListsAsync(UserId user, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<ShoppingList>>(
+            _committed.Values
+                .Select(ShoppingList.Replay)
+                .Where(list => list.Status == ListStatus.Closed && list.CanAccess(user))
+                .OrderByDescending(list => list.ClosedAt)
+                .ToList());
+
     public Task SaveAsync(ShoppingList list, CancellationToken cancellationToken)
     {
         if (!_staged.TryGetValue(list.Id, out var events))

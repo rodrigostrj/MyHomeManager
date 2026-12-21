@@ -35,8 +35,26 @@ export class ShoppingApi {
     return firstValueFrom(this.http.post<ShoppingList>(this.url('/me/shopping-list'), null));
   }
 
+  /** Every closed list the user owned or was shared with when it closed, newest first. */
+  historyResource() {
+    return httpResource<ShoppingList[]>(() => this.url('/me/history'), { defaultValue: [] });
+  }
+
   myLists(): Promise<ShoppingList[]> {
     return firstValueFrom(this.http.get<ShoppingList[]>(this.url('/me/lists')));
+  }
+
+  rename(listId: string, name: string): Promise<void> {
+    return this.send('PATCH', `/lists/${listId}`, { name });
+  }
+
+  /** Only the fields given change. The API needs at least one. */
+  editItem(
+    listId: string,
+    itemId: string,
+    changes: { name?: string; quantity?: number },
+  ): Promise<void> {
+    return this.send('PATCH', `/lists/${listId}/items/${itemId}`, changes);
   }
 
   addItem(listId: string, name: string, quantity: number | null): Promise<void> {
@@ -67,7 +85,11 @@ export class ShoppingApi {
     return this.command(`/lists/${listId}/unshare`, { email });
   }
 
-  private async command(path: string, body: unknown = null): Promise<void> {
-    await firstValueFrom(this.http.post<void>(this.url(path), body));
+  private command(path: string, body: unknown = null): Promise<void> {
+    return this.send('POST', path, body);
+  }
+
+  private async send(method: 'POST' | 'PATCH', path: string, body: unknown = null): Promise<void> {
+    await firstValueFrom(this.http.request<void>(method, this.url(path), { body }));
   }
 }

@@ -24,6 +24,8 @@ public sealed class ShoppingList
 
     public int Number { get; private set; }
 
+    public ListName Name { get; private set; }
+
     public ListStatus Status { get; private set; }
 
     public DateTimeOffset OpenedAt { get; private set; }
@@ -51,7 +53,8 @@ public sealed class ShoppingList
         int number,
         IEnumerable<CarriedOverItem> carriedOverItems,
         IEnumerable<UserId> sharedWith,
-        DateTimeOffset at)
+        DateTimeOffset at,
+        ListName? name = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(number, 1);
         ArgumentNullException.ThrowIfNull(carriedOverItems);
@@ -64,7 +67,8 @@ public sealed class ShoppingList
             number,
             carriedOverItems.ToList(),
             sharedWith.Where(user => user != owner).Distinct().ToList(),
-            at));
+            at,
+            name ?? ListName.Default));
 
         return list;
     }
@@ -117,6 +121,45 @@ public sealed class ShoppingList
         {
             Raise(new ItemAdded(Id, ItemId.New(), name, amount, by, at));
         }
+    }
+
+    /// <summary>
+    /// Changes the item's name and/or quantity. Only pending items can be edited, like removing them.
+    /// The name must not match another pending item, because that would be two lines for one product.
+    /// Omitted values stay as they are, and an edit that changes nothing raises no event.
+    /// </summary>
+    public void EditItem(ItemId itemId, ItemName? name, Quantity? quantity, UserId by, DateTimeOffset at)
+    {
+        EnsureCanAccess(by);
+        EnsureOpen();
+
+        var item = FindItem(itemId);
+
+        if (item.Status != ItemStatus.Pending)
+            throw new ItemNotPendingException(itemId);
+
+        var newName = name ?? item.Name;
+        var newQuantity = quantity ?? item.Quantity;
+
+        if (newName == item.Name && newQuantity == item.Quantity)
+            return;
+
+        if (newName != item.Name && PendingItems.Any(other => other.Id != itemId && other.Name == newName))
+            throw new DuplicateItemNameException(newName);
+
+        Raise(new ItemEdited(Id, itemId, newName, newQuantity, by, at));
+    }
+
+    /// <summary>Changes the list's name. Any member can do it while the list is open. Same name changes nothing.</summary>
+    public void Rename(ListName name, UserId by, DateTimeOffset at)
+    {
+        EnsureCanAccess(by);
+        EnsureOpen();
+
+        if (name == Name)
+            return;
+
+        Raise(new ListRenamed(Id, name, by, at));
     }
 
     public void RemoveItem(ItemId itemId, UserId by, DateTimeOffset at)
@@ -222,6 +265,8 @@ public sealed class ShoppingList
                 Id = opened.ListId;
                 OwnerId = opened.OwnerId;
                 Number = opened.Number;
+                // Lists recorded before names existed have no name, so they get the default.
+                Name = opened.Name ?? ListName.Default;
                 Status = ListStatus.Open;
                 OpenedAt = opened.At;
                 _sharedWith.AddRange(opened.SharedWith);
@@ -243,6 +288,14 @@ public sealed class ShoppingList
 
             case ItemQuantityIncreased increased:
                 FindItem(increased.ItemId).SetQuantity(increased.NewQuantity);
+                break;
+
+            case ItemEdited edited:
+                FindItem(edited.ItemId).Edit(edited.Name, edited.Quantity);
+                break;
+
+            case ListRenamed renamed:
+                Name = renamed.Name;
                 break;
 
             case ItemRemoved removed:

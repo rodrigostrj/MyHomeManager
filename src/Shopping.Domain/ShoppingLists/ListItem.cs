@@ -24,7 +24,7 @@ public sealed class ListItem
 
     public ItemId Id { get; }
 
-    public ItemName Name { get; }
+    public ItemName Name { get; private set; }
 
     public Quantity Quantity { get; private set; }
 
@@ -38,6 +38,12 @@ public sealed class ListItem
     public ShoppingListId? CarriedOverFrom { get; }
 
     internal void SetQuantity(Quantity quantity) => Quantity = quantity;
+
+    internal void Edit(ItemName name, Quantity quantity)
+    {
+        Name = name;
+        Quantity = quantity;
+    }
 
     internal void MarkBought(UserId by)
     {
