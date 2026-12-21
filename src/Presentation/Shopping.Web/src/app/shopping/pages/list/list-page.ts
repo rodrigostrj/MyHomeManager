@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { FormField, FormRoot, form, maxLength, required } from '@angular/forms/signals';
 import { Router } from '@angular/router';
-import { LucidePlus, LucideShoppingCart, LucideUserPlus } from '@lucide/angular';
+import { LucidePencil, LucidePlus, LucideShoppingCart, LucideUserPlus } from '@lucide/angular';
 import { PeopleDirectory } from '../../../core/people/people-directory';
 import { Avatar } from '../../../ui/avatar';
 import { Toasts } from '../../../ui/toaster';
@@ -18,6 +18,8 @@ import { ShoppingApi } from '../../data/shopping-api';
 import { ItemRow } from '../../ui/item-row';
 import { AddItemSheet } from './add-item-sheet';
 import { CloseListSheet } from './close-list-sheet';
+import { EditItemSheet } from './edit-item-sheet';
+import { RenameListSheet } from './rename-list-sheet';
 import { ShareSheet } from './share-sheet';
 
 /** Figma "01 · Current list" and "06 · Empty list". */
@@ -27,10 +29,13 @@ import { ShareSheet } from './share-sheet';
     Avatar,
     ItemRow,
     AddItemSheet,
+    EditItemSheet,
+    RenameListSheet,
     ShareSheet,
     CloseListSheet,
     FormField,
     FormRoot,
+    LucidePencil,
     LucidePlus,
     LucideUserPlus,
     LucideShoppingCart,
@@ -56,6 +61,10 @@ export class ListPage {
   protected readonly addOpen = signal(false);
   protected readonly shareOpen = signal(false);
   protected readonly closeOpen = signal(false);
+  protected readonly renameOpen = signal(false);
+  protected readonly editOpen = signal(false);
+  /** The item the edit sheet is working on. */
+  protected readonly editing = signal<ListItem | null>(null);
 
   protected readonly pending = computed(() =>
     this.list.hasValue() ? pendingItems(this.list.value()) : [],
@@ -98,6 +107,11 @@ export class ListPage {
 
   protected openAddSheet(): void {
     this.addOpen.set(true);
+  }
+
+  protected startEdit(item: ListItem): void {
+    this.editing.set(item);
+    this.editOpen.set(true);
   }
 
   protected async toggle(item: ListItem): Promise<void> {

@@ -19,6 +19,7 @@ internal sealed class ShoppingExceptionHandler : IExceptionHandler
             OnlyOwnerException => (StatusCodes.Status403Forbidden, "Only the owner can do this"),
             ListClosedException => (StatusCodes.Status409Conflict, "The shopping list is closed"),
             ItemNotPendingException or ItemNotBoughtException => (StatusCodes.Status409Conflict, "Invalid item state"),
+            DuplicateItemNameException => (StatusCodes.Status409Conflict, "Duplicate item name"),
             ConcurrencyConflictException => (StatusCodes.Status409Conflict, "Concurrent change"),
             NothingBoughtException or ItemAdditionRejectedException => (StatusCodes.Status422UnprocessableEntity, "Rule violated"),
             BadHttpRequestException bad => (bad.StatusCode, "Invalid request"),

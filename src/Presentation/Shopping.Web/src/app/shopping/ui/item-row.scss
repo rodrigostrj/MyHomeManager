@@ -42,6 +42,21 @@
   min-width: 0;
 }
 
+/* The editable name is a button, so it looks like the plain text next to it. */
+.edit {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
 .name {
   font-size: 16px;
   font-weight: 500;

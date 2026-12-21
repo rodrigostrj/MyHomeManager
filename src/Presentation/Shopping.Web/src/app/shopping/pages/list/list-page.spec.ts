@@ -78,7 +78,8 @@ describe('ListPage', () => {
   it('shows the items to buy and the bought ones, with progress', async () => {
     await render();
 
-    expect(query('h1').textContent).toBe('My list');
+    expect(query('h1').textContent).toBe('Weekly shop');
+    expect(query('header p').textContent).toBe('List #12');
     expect(text()).toContain('To buy 2');
     expect(text()).toContain('Bought 1');
     expect(text()).toContain('Added by Member');
@@ -129,8 +130,78 @@ describe('ListPage', () => {
     signInAs(fakeSession({ email: MARIE.email, userId: MARIE.userId, name: 'Marie' }));
     await render();
 
-    expect(query('h1').textContent).toBe('Shared list');
+    expect(query('h1').textContent).toBe('Weekly shop');
+    expect(query('header p').textContent).toBe('List #12 · Shared list');
     expect(query('[aria-label="Share list"]')).toBeNull();
+    // Every member can rename the list, not only the owner.
+    expect(query('[aria-label="Rename list"]')).not.toBeNull();
+  });
+
+  it('renames the list from the rename sheet and reloads it', async () => {
+    await render();
+
+    query<HTMLButtonElement>('[aria-label="Rename list"]').click();
+    await fixture.whenStable();
+    const name = query<HTMLInputElement>('#list-name');
+    expect(name.value).toBe('Weekly shop');
+    name.value = '  Party  ';
+    name.dispatchEvent(new Event('input'));
+    query<HTMLFormElement>('app-rename-list-sheet form').dispatchEvent(
+      new Event('submit', { cancelable: true }),
+    );
+    await fixture.whenStable();
+
+    const rename = backend.expectOne({ method: 'PATCH', url: listUrl });
+    expect(rename.request.body).toEqual({ name: 'Party' });
+    rename.flush(null, { status: 204, statusText: 'No Content' });
+    await settle();
+    backend.expectOne(listUrl).flush(fakeList({ name: 'Party' }));
+    await fixture.whenStable();
+
+    expect(query('h1').textContent).toBe('Party');
+  });
+
+  it('edits a pending item and sends only the field that changed', async () => {
+    await render();
+
+    query<HTMLButtonElement>('[aria-label="Edit Milk"]').click();
+    await fixture.whenStable();
+    expect(query<HTMLInputElement>('#edit-item-name').value).toBe('Milk');
+    query<HTMLButtonElement>('app-edit-item-sheet [aria-label="Increase"]').click();
+    await fixture.whenStable();
+    query<HTMLFormElement>('app-edit-item-sheet form').dispatchEvent(
+      new Event('submit', { cancelable: true }),
+    );
+    await fixture.whenStable();
+
+    const edit = backend.expectOne({ method: 'PATCH', url: `${listUrl}/items/milk` });
+    expect(edit.request.body).toEqual({ quantity: 3 });
+    edit.flush(null, { status: 204, statusText: 'No Content' });
+    await settle();
+    backend.expectOne(listUrl).flush(list);
+    await fixture.whenStable();
+  });
+
+  it('closes the edit sheet without a request when nothing changed', async () => {
+    await render();
+
+    query<HTMLButtonElement>('[aria-label="Edit Bread"]').click();
+    await fixture.whenStable();
+    query<HTMLFormElement>('app-edit-item-sheet form').dispatchEvent(
+      new Event('submit', { cancelable: true }),
+    );
+    await fixture.whenStable();
+    await settle();
+
+    backend.expectNone(() => true);
+    expect(query<HTMLDialogElement>('app-edit-item-sheet dialog').open).toBe(false);
+  });
+
+  it('does not offer to edit a bought item', async () => {
+    await render();
+
+    expect(query('[aria-label="Edit Bananas"]')).toBeNull();
+    expect(query('[aria-label="Edit Milk"]')).not.toBeNull();
   });
 
   it('closes the list with the store and goes to the next one', async () => {

@@ -29,8 +29,18 @@ describe('ListsPage', () => {
     TestBed.inject(HttpTestingController)
       .expectOne('/api/me/lists')
       .flush([
-        fakeList({ listId: 'mine', items: [fakeItem(), fakeItem({ status: 'Bought' })] }),
-        fakeList({ listId: 'maries', number: 7, ownerId: MARIE.userId, items: [fakeItem()] }),
+        fakeList({
+          listId: 'mine',
+          name: 'Weekly shop',
+          items: [fakeItem(), fakeItem({ status: 'Bought' })],
+        }),
+        fakeList({
+          listId: 'maries',
+          name: 'Party',
+          number: 7,
+          ownerId: MARIE.userId,
+          items: [fakeItem()],
+        }),
       ]);
     await fixture.whenStable();
 
@@ -42,8 +52,8 @@ describe('ListsPage', () => {
         card.querySelector(selector)!.textContent!.trim(),
       );
     expect(cards.map(read)).toEqual([
-      ['My list', '#12 · 1 to buy · 1 bought', 'Owner'],
-      ['Marie’s list', '#7 · 1 to buy', 'Shared'],
+      ['Weekly shop', '#12 · 1 to buy · 1 bought', 'Owner'],
+      ['Party', 'Marie’s list · #7 · 1 to buy', 'Shared'],
     ]);
     expect(cards[1].querySelector('a')!.getAttribute('href')).toBe('/lists/maries');
   });

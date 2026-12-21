@@ -235,6 +235,170 @@ public class ShoppingEndpointTests(ApiFixture api)
         Assert.Equal(HttpStatusCode.NotFound, (await stranger.GetAsync($"/lists/{Guid.NewGuid()}")).StatusCode);
     }
 
+    [Fact]
+    public async Task Rename_ChangesTheNameSeenByTheOwnerAndSharedUsers()
+    {
+        var owner = api.ClientFor($"rename-{Guid.NewGuid()}@example.com");
+        var listId = await ListIdAsync(owner);
+        await owner.PostAsJsonAsync($"/lists/{listId}/share", new { email = BobEmail });
+
+        var rename = await owner.PatchAsJsonAsync($"/lists/{listId}", new { name = "Weekly shop" });
+
+        Assert.Equal(HttpStatusCode.NoContent, rename.StatusCode);
+        Assert.Equal("Weekly shop", (await GetListAsync(owner, listId)).GetProperty("name").GetString());
+        var bob = api.ClientFor(BobEmail);
+        Assert.Equal("Weekly shop", (await GetListAsync(bob, listId)).GetProperty("name").GetString());
+    }
+
+    [Fact]
+    public async Task NewList_IsNamedMyList_InTheResponse()
+    {
+        var client = api.ClientFor($"default-name-{Guid.NewGuid()}@example.com");
+
+        var opened = await OpenAsync(client);
+
+        Assert.Equal("My List", opened.GetProperty("name").GetString());
+    }
+
+    [Fact]
+    public async Task Rename_WithEmptyName_Returns400()
+    {
+        var client = api.ClientFor($"empty-name-{Guid.NewGuid()}@example.com");
+        var listId = await ListIdAsync(client);
+
+        var response = await client.PatchAsJsonAsync($"/lists/{listId}", new { name = "   " });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Rename_ByStranger_Returns403()
+    {
+        var owner = api.ClientFor($"owner-rename-{Guid.NewGuid()}@example.com");
+        var listId = await ListIdAsync(owner);
+        var stranger = api.ClientFor($"stranger-rename-{Guid.NewGuid()}@example.com");
+
+        var response = await stranger.PatchAsJsonAsync($"/lists/{listId}", new { name = "Mine" });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task EditItem_ChangesNameAndQuantity()
+    {
+        var client = api.ClientFor($"edit-{Guid.NewGuid()}@example.com");
+        var listId = await ListIdAsync(client);
+        await client.PostAsJsonAsync($"/lists/{listId}/items", new { name = "Milk", quantity = 1 });
+        var milk = await ItemIdAsync(client, listId, "Milk");
+
+        var response = await client.PatchAsJsonAsync(
+            $"/lists/{listId}/items/{milk}", new { name = "Oat milk", quantity = 3 });
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var item = (await GetListAsync(client, listId)).GetProperty("items").EnumerateArray().Single();
+        Assert.Equal("Oat milk", item.GetProperty("name").GetString());
+        Assert.Equal(3, item.GetProperty("quantity").GetInt32());
+        Assert.Equal(milk, item.GetProperty("itemId").GetGuid());
+    }
+
+    [Fact]
+    public async Task EditItem_QuantityOnly_LeavesTheNameAlone()
+    {
+        var client = api.ClientFor($"qty-only-{Guid.NewGuid()}@example.com");
+        var listId = await ListIdAsync(client);
+        await client.PostAsJsonAsync($"/lists/{listId}/items", new { name = "Eggs", quantity = 6 });
+        var eggs = await ItemIdAsync(client, listId, "Eggs");
+
+        var response = await client.PatchAsJsonAsync($"/lists/{listId}/items/{eggs}", new { quantity = 12 });
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var item = (await GetListAsync(client, listId)).GetProperty("items").EnumerateArray().Single();
+        Assert.Equal("Eggs", item.GetProperty("name").GetString());
+        Assert.Equal(12, item.GetProperty("quantity").GetInt32());
+    }
+
+    [Fact]
+    public async Task EditItem_WithNoFields_Returns400()
+    {
+        var client = api.ClientFor($"no-fields-{Guid.NewGuid()}@example.com");
+        var listId = await ListIdAsync(client);
+        await client.PostAsJsonAsync($"/lists/{listId}/items", new { name = "Eggs", quantity = (int?)null });
+        var eggs = await ItemIdAsync(client, listId, "Eggs");
+
+        var response = await client.PatchAsJsonAsync($"/lists/{listId}/items/{eggs}", new { });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task EditItem_ToANameAnotherPendingItemHas_Returns409()
+    {
+        var client = api.ClientFor($"dup-{Guid.NewGuid()}@example.com");
+        var listId = await ListIdAsync(client);
+        await client.PostAsJsonAsync($"/lists/{listId}/items", new { name = "Milk", quantity = (int?)null });
+        await client.PostAsJsonAsync($"/lists/{listId}/items", new { name = "Bread", quantity = (int?)null });
+        var bread = await ItemIdAsync(client, listId, "Bread");
+
+        var response = await client.PatchAsJsonAsync($"/lists/{listId}/items/{bread}", new { name = "MILK" });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task EditItem_OfBoughtItem_Returns409()
+    {
+        var client = api.ClientFor($"bought-edit-{Guid.NewGuid()}@example.com");
+        var listId = await ListIdAsync(client);
+        await client.PostAsJsonAsync($"/lists/{listId}/items", new { name = "Milk", quantity = (int?)null });
+        var milk = await ItemIdAsync(client, listId, "Milk");
+        await client.PostAsync($"/lists/{listId}/items/{milk}/bought", null);
+
+        var response = await client.PatchAsJsonAsync($"/lists/{listId}/items/{milk}", new { quantity = 2 });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task History_ListsClosedListsWithTheirStoreAndName_NewestFirst()
+    {
+        var client = api.ClientFor($"history-{Guid.NewGuid()}@example.com");
+        var listId = await ListIdAsync(client);
+        await client.PatchAsJsonAsync($"/lists/{listId}", new { name = "Weekly shop" });
+        await client.PostAsJsonAsync($"/lists/{listId}/items", new { name = "Milk", quantity = (int?)null });
+        await client.PostAsync($"/lists/{listId}/items/{await ItemIdAsync(client, listId, "Milk")}/bought", null);
+        await client.PostAsJsonAsync($"/lists/{listId}/close", new { store = "Corner Market" });
+
+        var response = await client.GetAsync("/me/history");
+
+        response.EnsureSuccessStatusCode();
+        var history = (await response.Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray().ToList();
+        var entry = Assert.Single(history);
+        Assert.Equal(listId, entry.GetProperty("listId").GetGuid());
+        Assert.Equal("Weekly shop", entry.GetProperty("name").GetString());
+        Assert.Equal("Closed", entry.GetProperty("status").GetString());
+        Assert.Equal("Corner Market", entry.GetProperty("store").GetString());
+        Assert.Equal(JsonValueKind.String, entry.GetProperty("closedAt").ValueKind);
+    }
+
+    [Fact]
+    public async Task History_OfNewUser_IsEmptyArray()
+    {
+        var client = api.ClientFor($"no-history-{Guid.NewGuid()}@example.com");
+
+        var response = await client.GetAsync("/me/history");
+
+        response.EnsureSuccessStatusCode();
+        Assert.Empty((await response.Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray());
+    }
+
+    [Fact]
+    public async Task History_RequiresSignIn()
+    {
+        var response = await api.Anonymous().GetAsync("/me/history");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
     private static async Task<JsonElement> OpenAsync(HttpClient client)
     {
         var response = await client.PostAsync("/me/shopping-list", null);

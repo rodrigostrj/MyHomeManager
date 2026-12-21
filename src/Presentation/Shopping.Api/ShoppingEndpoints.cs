@@ -36,12 +36,35 @@ public static class ShoppingEndpoints
         me.MapGet("/lists", async (ClaimsPrincipal user, GetAccessibleListsHandler handler, CancellationToken ct) =>
             Results.Ok(await handler.HandleAsync(new GetAccessibleListsQuery(user.GetUserId()), ct)));
 
+        // Every closed list the user owned or was shared with when it closed, newest first.
+        me.MapGet("/history", async (ClaimsPrincipal user, GetHistoryHandler handler, CancellationToken ct) =>
+            Results.Ok(await handler.HandleAsync(new GetHistoryQuery(user.GetUserId()), ct)));
+
         var lists = app.MapGroup("/lists")
             .WithTags("Lists")
             .RequireAuthorization();
 
         lists.MapGet("/{listId:guid}", async (Guid listId, ClaimsPrincipal user, GetListHandler handler, CancellationToken ct) =>
             Results.Ok(await handler.HandleAsync(new GetListQuery(new ShoppingListId(listId), user.GetUserId()), ct)));
+
+        // Renames the list. Any member can do it while the list is open.
+        lists.MapPatch("/{listId:guid}", async (Guid listId, RenameListRequest request, ClaimsPrincipal user, RenameListHandler handler, CancellationToken ct) =>
+        {
+            await handler.HandleAsync(
+                new RenameListCommand(new ShoppingListId(listId), user.GetUserId(), request.Name),
+                ct);
+
+            return Results.NoContent();
+        });
+
+        lists.MapPatch("/{listId:guid}/items/{itemId:guid}", async (Guid listId, Guid itemId, EditItemRequest request, ClaimsPrincipal user, EditItemHandler handler, CancellationToken ct) =>
+        {
+            await handler.HandleAsync(
+                new EditItemCommand(new ShoppingListId(listId), new ItemId(itemId), user.GetUserId(), request.Name, request.Quantity),
+                ct);
+
+            return Results.NoContent();
+        });
 
         lists.MapPost("/{listId:guid}/items", async (Guid listId, AddItemRequest request, ClaimsPrincipal user, AddItemHandler handler, CancellationToken ct) =>
         {
@@ -112,6 +135,11 @@ public static class ShoppingEndpoints
 }
 
 public sealed record AddItemRequest(string Name, int? Quantity);
+
+public sealed record RenameListRequest(string Name);
+
+/// <summary>Both fields are optional, but at least one must be given.</summary>
+public sealed record EditItemRequest(string? Name, int? Quantity);
 
 public sealed record CloseListRequest(string? Store);
 

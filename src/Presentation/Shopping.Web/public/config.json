@@ -1,5 +1,5 @@
 {
   "apiBaseUrl": "/api",
-  "google": { "clientId": "" },
+  "google": { "clientId": "385119319253-i5qvll4hrpe7705l7t2deprr892rh5ee.apps.googleusercontent.com" },
   "microsoft": { "clientId": "" }
 }

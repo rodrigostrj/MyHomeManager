@@ -2,18 +2,22 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LucideChevronRight, LucideShoppingCart } from '@lucide/angular';
 
-/** Figma "List card": a list in the Lists screen. */
+/** Figma "List card": a list in the Lists screen, or a closed list in the history. */
 @Component({
   selector: 'app-list-card',
   imports: [RouterLink, LucideShoppingCart, LucideChevronRight],
   template: `
-    <a [routerLink]="['/lists', listId()]">
+    <a [routerLink]="history() ? ['/history', listId()] : ['/lists', listId()]">
       <span class="tile"><svg lucideShoppingCart [size]="22"></svg></span>
       <span class="text">
         <span class="title">{{ title() }}</span>
         <span class="subtitle">{{ subtitle() }}</span>
       </span>
-      <span class="badge" [class.badge-accent]="owned()">{{ owned() ? 'Owner' : 'Shared' }}</span>
+      @if (history()) {
+        <span class="badge">Closed</span>
+      } @else {
+        <span class="badge" [class.badge-accent]="owned()">{{ owned() ? 'Owner' : 'Shared' }}</span>
+      }
       <svg lucideChevronRight [size]="20" class="chevron"></svg>
     </a>
   `,
@@ -66,4 +70,6 @@ export class ListCard {
   readonly title = input.required<string>();
   readonly subtitle = input.required<string>();
   readonly owned = input(false);
+  /** A closed list: links to its read-only page and shows "Closed" instead of the role. */
+  readonly history = input(false);
 }

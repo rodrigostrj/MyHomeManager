@@ -23,6 +23,9 @@ builder.Services.AddScoped<UnshareListHandler>();
 builder.Services.AddScoped<GetCurrentListHandler>();
 builder.Services.AddScoped<GetListHandler>();
 builder.Services.AddScoped<GetAccessibleListsHandler>();
+builder.Services.AddScoped<GetHistoryHandler>();
+builder.Services.AddScoped<RenameListHandler>();
+builder.Services.AddScoped<EditItemHandler>();
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ShoppingExceptionHandler>();

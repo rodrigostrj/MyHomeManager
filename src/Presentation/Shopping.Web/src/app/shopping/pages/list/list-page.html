@@ -1,9 +1,10 @@
 @if (list.hasValue()) {
   @let current = list.value();
   <header class="app-bar">
+    @let owner = labels.ownerLine(current);
     <div class="title">
       <h1>{{ labels.title(current) }}</h1>
-      <p>List #{{ current.number }}</p>
+      <p>List #{{ current.number }}{{ owner ? ' · ' + owner : '' }}</p>
     </div>
     @if (members().length > 1) {
       <div class="members" [attr.aria-label]="members().length + ' people with access'">
@@ -12,6 +13,14 @@
         }
       </div>
     }
+    <button
+      type="button"
+      class="icon-button"
+      aria-label="Rename list"
+      (click)="renameOpen.set(true)"
+    >
+      <svg lucidePencil [size]="20"></svg>
+    </button>
     @if (isOwner()) {
       <button
         type="button"
@@ -63,6 +72,7 @@
                 [meta]="labels.itemMeta(item)"
                 [busy]="busyItems().has(item.itemId)"
                 (toggle)="toggle(item)"
+                (edit)="startEdit(item)"
                 (remove)="remove(item)"
               />
             </li>
@@ -122,6 +132,13 @@
     [initialName]="quick().name"
     (added)="quick.set({ name: '' }); reload()"
   />
+  <app-edit-item-sheet
+    [(open)]="editOpen"
+    [listId]="current.listId"
+    [item]="editing()"
+    (edited)="reload()"
+  />
+  <app-rename-list-sheet [(open)]="renameOpen" [list]="current" (renamed)="reload()" />
   @if (isOwner()) {
     <app-share-sheet
       [(open)]="shareOpen"

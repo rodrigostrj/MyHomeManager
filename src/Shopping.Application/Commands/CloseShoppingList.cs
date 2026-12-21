@@ -28,7 +28,7 @@ public sealed class CloseShoppingListHandler(
             .Select(item => new CarriedOverItem(ItemId.New(), item.Name, item.Quantity, item.AddedBy, current.Id))
             .ToList();
 
-        var next = ShoppingList.Open(current.OwnerId, current.Number + 1, carriedOver, current.SharedWith, at);
+        var next = ShoppingList.Open(current.OwnerId, current.Number + 1, carriedOver, current.SharedWith, at, current.Name);
 
         await lists.SaveAsync(current, cancellationToken);
         await lists.SaveAsync(next, cancellationToken);

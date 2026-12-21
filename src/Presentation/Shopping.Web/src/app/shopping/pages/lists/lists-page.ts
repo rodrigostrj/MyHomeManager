@@ -1,14 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { LucideHistory } from '@lucide/angular';
 import { PeopleDirectory } from '../../../core/people/people-directory';
 import { injectListLabels } from '../../data/list-labels';
+import type { ShoppingList } from '../../data/models';
 import { ShoppingApi } from '../../data/shopping-api';
 import { ListCard } from '../../ui/list-card';
 
 /** Figma "05 · My lists": the user's own list and the lists shared with them. */
 @Component({
   selector: 'app-lists-page',
-  imports: [ListCard, LucideHistory],
+  imports: [ListCard],
   template: `
     <header class="app-bar"><h1>Lists</h1></header>
     <main class="content">
@@ -40,15 +40,10 @@ import { ListCard } from '../../ui/list-card';
             <app-list-card
               [listId]="list.listId"
               [title]="labels.title(list)"
-              [subtitle]="labels.summary(list)"
+              [subtitle]="subtitle(list)"
             />
           }
         }
-
-        <div class="history-teaser">
-          <svg lucideHistory [size]="20"></svg>
-          <p>Closed lists will show up here once history ships.</p>
-        </div>
       }
     </main>
   `,
@@ -76,23 +71,6 @@ import { ListCard } from '../../ui/list-card';
       font-size: 14px;
       color: var(--color-text-muted);
     }
-    .history-teaser {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin-top: var(--space-sm);
-      padding: 14px var(--space-lg);
-      border: 1px dashed var(--color-border);
-      border-radius: var(--radius-lg);
-      color: var(--color-text-muted);
-      p {
-        margin: 0;
-        font-size: 14px;
-      }
-      svg {
-        flex-shrink: 0;
-      }
-    }
     .state {
       display: flex;
       flex-direction: column;
@@ -115,4 +93,9 @@ export class ListsPage {
   protected readonly shared = computed(() =>
     this.lists.value().filter((list) => !this.people.isMe(list.ownerId)),
   );
+
+  /** "Marie’s list · #7 · 1 to buy": the owner comes first, because the name is the title. */
+  protected subtitle(list: ShoppingList): string {
+    return [this.labels.ownerLine(list), this.labels.summary(list)].filter(Boolean).join(' · ');
+  }
 }

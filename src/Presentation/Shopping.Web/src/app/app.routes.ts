@@ -31,6 +31,18 @@ export const routes: Routes = [
         loadComponent: () => import('./shopping/pages/list/list-page').then((m) => m.ListPage),
       },
       {
+        path: 'history',
+        title: 'History · MyHomeManager',
+        loadComponent: () =>
+          import('./shopping/pages/history/history-page').then((m) => m.HistoryPage),
+      },
+      {
+        path: 'history/:listId',
+        title: 'History · MyHomeManager',
+        loadComponent: () =>
+          import('./shopping/pages/history/history-list-page').then((m) => m.HistoryListPage),
+      },
+      {
         path: 'account',
         title: 'Account · MyHomeManager',
         loadComponent: () => import('./account/account-page').then((m) => m.AccountPage),
