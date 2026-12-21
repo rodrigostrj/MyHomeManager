@@ -51,6 +51,16 @@ dotnet user-secrets set "Authentication:Google:ClientSecret" "<your Google clien
 Sign-in uses Google or Microsoft tokens. The Microsoft client id (`Authentication:Microsoft:ClientId`)
 is set the same way.
 
+### Telemetry (OpenTelemetry)
+
+The API emits OpenTelemetry logs, traces and metrics: ASP.NET Core requests, outgoing HTTP calls
+(such as Google token checks), Marten and Npgsql database calls, and .NET runtime metrics. In
+Development (`make run` / `make dev`) they are written to the console by the OpenTelemetry console
+exporter, which replaces the default console logger. Turn it off with `Telemetry:ConsoleExporter`
+set to `false`. Metrics print every 60 seconds; for a faster loop, run
+`OTEL_METRIC_EXPORT_INTERVAL=5000 make run`. The setup lives in
+`src/Presentation/Shopping.Api/Telemetry/ShoppingTelemetry.cs`.
+
 ### Web app (PWA)
 
 The Angular PWA lives in [src/Presentation/Shopping.Web](src/Presentation/Shopping.Web/README.md) and needs

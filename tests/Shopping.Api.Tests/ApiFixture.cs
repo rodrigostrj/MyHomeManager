@@ -102,6 +102,8 @@ internal sealed class ConnectionOverrideFactory(string connectionString) : WebAp
     {
         builder.UseSetting("ConnectionStrings:Shopping", connectionString);
         builder.UseSetting("Authentication:Google:ClientId", ApiFixture.TestClientId);
+        // Keep test output readable: no OpenTelemetry console dump.
+        builder.UseSetting("Telemetry:ConsoleExporter", "false");
 
         builder.ConfigureTestServices(services =>
         {
