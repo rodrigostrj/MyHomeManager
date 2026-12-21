@@ -1,10 +1,13 @@
 using Shopping.Api;
 using Shopping.Api.Authentication;
+using Shopping.Api.Telemetry;
 using Shopping.Application.Commands;
 using Shopping.Application.Queries;
 using Shopping.Repository;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.AddShoppingTelemetry();
 
 builder.Services.AddShoppingPersistence(builder.Configuration.GetConnectionString("Shopping")
     ?? throw new InvalidOperationException("Connection string 'Shopping' is not configured."));
