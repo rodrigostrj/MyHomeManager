@@ -1,0 +1,12 @@
+# Only what the API build needs goes into the build context.
+**/bin/
+**/obj/
+**/.vs/
+**/*.user
+.git/
+.github/
+.env
+.env.*
+docs/
+tests/
+src/Presentation/Shopping.Web/

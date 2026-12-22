@@ -1,0 +1,11 @@
+# Keep local settings, build output and dependencies out of the image.
+node_modules/
+dist/
+.angular/
+coverage/
+.vscode/
+# Local client IDs (git-ignored): the image gets them from the environment instead.
+public/config.local.json
+config.local.json
+.env
+.env.*
